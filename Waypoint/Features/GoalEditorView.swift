@@ -50,7 +50,7 @@ struct GoalEditorView: View {
                         TextField("이 여정이 나에게 중요한 이유", text: $notes, axis: .vertical).lineLimit(3...6)
                     }
                 } header: { Text("어디까지 나아갈까요?") } footer: {
-                    Text(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "목표 이름을 입력하면 여정을 저장할 수 있어요." : "완벽한 계획보다 작은 시작이 중요해요. 역은 나중에 추가할 수 있어요.")
+                    KoreanText(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "목표 이름을 입력하면 여정을 저장할 수 있어요." : "완벽한 계획보다 작은 시작이 중요해요. 역은 나중에 추가할 수 있어요.", style: .footnote, color: .secondaryLabel)
                 }
                 Section {
                     ForEach($drafts) { $draft in
@@ -70,7 +70,7 @@ struct GoalEditorView: View {
                         drafts.append(StationDraft(name: "\(drafts.count + 1)번째 역"))
                     }.padding(.vertical, 6)
                 } header: { Text("정차역 · \(drafts.count)개") } footer: {
-                    Text(drafts.isEmpty ? "여정에는 역이 하나 이상 필요해요." : "각 역까지 필요한 전체 집중 시간입니다. 한 번에 끝내지 않아도 여러 번 나누어 집중할 수 있어요.")
+                    KoreanText(drafts.isEmpty ? "여정에는 역이 하나 이상 필요해요." : "각 역까지 필요한 전체 집중 시간입니다. 한 번에 끝내지 않아도 여러 번 나누어 집중할 수 있어요.", style: .footnote, color: .secondaryLabel)
                 }
                 Section {
                     Toggle("시작 시각 정하기", isOn: $hasPlannedStart).accessibilityIdentifier("scheduleStart")
@@ -79,14 +79,14 @@ struct GoalEditorView: View {
                             .accessibilityIdentifier("plannedStartDate")
                         Toggle("시작 알림 받기", isOn: $wantsReminder).accessibilityIdentifier("startReminder")
                         if wantsReminder && roundedStart <= .now {
-                            Text("알림 시각은 지금 이후로 설정해 주세요.").font(.caption).foregroundStyle(.red)
+                            KoreanText("알림 시각은 지금 이후로 설정해 주세요.", style: .caption1, color: .systemRed)
                         }
                         if wantsReminder, let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                             Link("iPhone 알림 설정 열기", destination: url).font(.footnote)
                         }
                     }
                 } header: { Text("출발 약속 (선택)") } footer: {
-                    Text("목표의 시작 시각에 한 번 알려드립니다. 알림은 집중을 자동 시작하지 않으며, 다른 운행 중에도 새 타이머를 실행하지 않습니다.")
+                    KoreanText("목표의 시작 시각에 한 번 알려드립니다. 알림은 집중을 자동 시작하지 않으며, 다른 운행 중에도 새 타이머를 실행하지 않습니다.", style: .footnote, color: .secondaryLabel)
                 }
                 if let validation { Text(validation).foregroundStyle(.red) }
             }

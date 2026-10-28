@@ -12,9 +12,17 @@ struct JourneyPrimaryButton: View {
     let title: String
     var symbol = "tram.fill"
     var action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var displayTitle: String {
+        guard typeSize.isAccessibilitySize else { return title }
+        return title.replacingOccurrences(of: "분 집중 시작", with: "분\n집중 시작")
+            .replacingOccurrences(of: "첫 여정 만들기", with: "첫 여정\n만들기")
+    }
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: symbol).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
+            Label { Text(displayTitle).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: symbol) }
+                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
+                .accessibilityLabel(title)
         }.buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.roundedRectangle(radius: 18))
     }
 }
@@ -81,15 +89,15 @@ struct FocusPreparationView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("방향과 시간을 정하고,\n선로에 맡겨 보세요.").font(.largeTitle.bold())
-                    Text("출발한 뒤에는 지금의 할 일에만 집중하세요.").foregroundStyle(.secondary)
+                    KoreanText("방향과 시간을 정하고,\n선로에 맡겨 보세요.", style: .largeTitle, weight: .bold)
+                    KoreanText("출발한 뒤에는 지금의 할 일에만 집중하세요.", color: .secondaryLabel)
                     if let station = selectedStation {
                         JourneyCard {
                             VStack(alignment: .leading, spacing: 16) {
                                 HStack { Label("집중 승차권", systemImage: "ticket.fill").foregroundStyle(.blue); Spacer(); Text("WAYPOINT").font(.caption.weight(.semibold)).tracking(2) }
-                                Text(goal.title).font(.title2.bold())
+                                KoreanText(goal.title, style: .title2, weight: .bold)
                                 Divider()
-                                Text("\(goal.origin(for: station)) → \(station.name)").font(.headline)
+                                KoreanText("\(goal.origin(for: station)) → \(station.name)", style: .headline)
                                 Text(revisiting ? "이 역에서 기록을 더 쌓는 운행" : "역 도착까지 \(FocusFormat.clock(station.remaining()))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
@@ -101,7 +109,7 @@ struct FocusPreparationView: View {
                             }
                             if !(1...480).contains(minutes) { Text("1~480분으로 설정해 주세요.").font(.footnote).foregroundStyle(.red) }
                             if !revisiting && Double(minutes) * 60 > station.remaining() {
-                                Text("도착 후 남는 집중 시간도 이 역의 기록에 보관됩니다.").font(.footnote).foregroundStyle(.secondary)
+                                KoreanText("도착 후 남는 집중 시간도 이 역의 기록에 보관됩니다.", style: .footnote, color: .secondaryLabel)
                             }
                         }
                         Label("정한 시간만큼 운행하고, 다음 출발은 내 페이스로.", systemImage: "hand.tap").font(.footnote).foregroundStyle(.secondary)

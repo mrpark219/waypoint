@@ -38,3 +38,7 @@
 - 기본/큰 글씨 스크린샷에서 시간표·철로·고정 제어부를 확인했습니다.
 - 최종 1024×1024 불투명 아이콘을 포함한 Release Simulator 빌드 성공.
 - 결과: `/private/tmp/WaypointBrandTests.xcresult`, 빌드 로그: `/private/tmp/WaypointBrandRelease.log`.
+
+## 시작 화면
+
+아이보리 바탕의 차창·연속 철로 심볼과 Waypoint 워드마크만 배치합니다. 심볼은 필터나 광택이 없는 SVG 벡터이고, 다크 모드에서는 배경과 워드마크가 시스템 외형을 따릅니다. 실제 iOS Launch Screen으로 제공하며 브랜드 노출을 위한 인위적 대기 시간을 추가하지 않습니다. 한글 조판과 후속 화면 검증은 [한국어 UI 리뷰](UITextReview.md)에 정리했습니다.

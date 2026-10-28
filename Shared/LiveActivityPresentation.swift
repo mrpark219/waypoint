@@ -133,7 +133,7 @@ struct LiveJourneyView: View {
                 LiveCountdown(state: state, stale: stale)
                     .font(.system(size: 72, weight: .medium, design: .rounded))
                     .lineLimit(1).minimumScaleFactor(0.5)
-                Text(state.station).font(.title2.bold()).lineLimit(2)
+                Text(state.station).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
                 Text(state.goal).font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
             } else {
                 HStack {
@@ -154,8 +154,8 @@ struct LiveJourneyView: View {
             }
             LiveSessionProgress(state: state, stale: stale)
             if large || phase == .expired {
-                Text(phase == .expired ? "집중 시간이 끝났어요. 앱을 열면 기록을 확정합니다." : state.segment)
-                    .font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(2)
+                Text(phase == .expired ? "집중 종료 · 앱에서 기록 확인" : state.segment)
+                    .font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1).truncationMode(.middle)
             }
         }.foregroundStyle(.white).padding(large ? 24 : 16)
     }

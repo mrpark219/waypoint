@@ -22,8 +22,7 @@ struct FocusContinuationActions: View {
                     }
                 } label: { Label("이 역의 목표 시간 추가", systemImage: "plus.circle") }
                     .accessibilityIdentifier("addStationTime")
-                Text("쌓인 기록은 그대로 유지됩니다. 한 번 더 집중해도 이전 운행을 덮어쓰지 않아요.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                KoreanText("쌓인 기록은 그대로 유지됩니다. 한 번 더 집중해도 이전 운행을 덮어쓰지 않아요.", style: .footnote, color: .secondaryLabel, alignment: .center)
             }.frame(maxWidth: .infinity)
         }
     }

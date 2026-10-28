@@ -21,7 +21,7 @@ struct FocusTimerView: View {
                         VStack(spacing: 8) {
                             Text(session.state == .paused ? "잠시 정차 중" : "선로 위에서 집중 중")
                                 .font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
-                            Text(state.goal).font(.title2.bold()).multilineTextAlignment(.center)
+                            KoreanText(state.goal, style: .title2, weight: .bold, alignment: .center)
                             Label(state.segment, systemImage: "tram.fill")
                                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }
@@ -36,30 +36,19 @@ struct FocusTimerView: View {
                                 .accessibilityLabel("이번 집중 진행률")
                                 .accessibilityValue("\(Int(progress * 100))퍼센트")
                         }
-                        HStack {
-                            Label("출발", systemImage: "clock").foregroundStyle(.secondary)
-                            Text(session.startedAt, style: .time)
-                            Spacer()
-                            if session.state == .paused {
-                                Text("시간표도 잠시 정차 중").foregroundStyle(.secondary)
-                            } else {
-                                Text("종료 예정").foregroundStyle(.secondary)
-                                Text(session.projectedEnd(at: timeline.date), style: .time)
-                            }
-                        }.font(.caption).monospacedDigit().accessibilityElement(children: .combine)
+                        sessionTimetable(session)
                         FocusSegmentView(progress: state.progress, paused: session.state == .paused)
-                        Text(session.state == .paused ? "잠시 정차해도 괜찮아요. 준비되면 같은 선로에서 이어가세요." : "방향은 정해졌어요. 지금은 눈앞의 할 일에 집중하세요.")
-                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        KoreanText(session.state == .paused ? "잠시 정차해도 괜찮아요. 준비되면 같은 선로에서 이어가세요." : "방향은 정해졌어요. 지금은 눈앞의 할 일에 집중하세요.", style: .footnote, color: .secondaryLabel, alignment: .center)
                         #if DEBUG
                         if ProcessInfo.processInfo.arguments.contains("-live-activity-testing") {
                             Text("Live Activities: \(coordinator.liveActivityCount)").font(.caption2).accessibilityIdentifier("liveActivityCount")
                         }
                         #endif
                         if let notice = GoalNavigation.shared.focusNotice {
-                            Text(notice).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            KoreanText(notice, style: .footnote, color: .secondaryLabel, alignment: .center)
                         }
                         if let message = coordinator.activityMessage {
-                            Text(message).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            KoreanText(message, style: .footnote, color: .secondaryLabel, alignment: .center)
                         }
                     }
                     .frame(maxWidth: 520).padding(24).frame(maxWidth: .infinity)
@@ -68,13 +57,13 @@ struct FocusTimerView: View {
                         Image(systemName: "tram.fill")
                             .font(.largeTitle).foregroundStyle(.white).padding(24)
                             .background(.blue.gradient, in: Circle())
-                        Text("운행을 마쳤습니다").font(.title2.bold())
-                        Text(coordinator.lastOutcome).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        KoreanText("운행을 마쳤습니다", style: .title2, weight: .bold, alignment: .center)
+                        KoreanText(coordinator.lastOutcome, color: .secondaryLabel, alignment: .center)
                         if let session = coordinator.lastSession {
                             VStack(spacing: 8) {
                                 if let station = session.station {
-                                    Text(station.name).font(.headline)
-                                    if let goal = station.goal { Text(goal.title).font(.subheadline).foregroundStyle(.secondary) }
+                                    KoreanText(station.name, style: .headline, alignment: .center)
+                                    if let goal = station.goal { KoreanText(goal.title, style: .subheadline, color: .secondaryLabel, alignment: .center) }
                                 }
                                 if session.state != .cancelled {
                                     Text("이번 집중 \(FocusFormat.clock(session.elapsed()))")
@@ -153,6 +142,31 @@ struct FocusTimerView: View {
             Button("현재까지 기록하고 종료") { coordinator.finish() }
             Button("기록 없이 취소", role: .destructive) { coordinator.finish(cancelled: true) }
         }
+    }
+    private func sessionTimetable(_ session: FocusSession) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { departureTime(session); Spacer(minLength: 8); endTime(session) }
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 8) { departureTime(session); endTime(session) }
+        }
+        .font(.caption).monospacedDigit()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+    private func departureTime(_ session: FocusSession) -> some View {
+        HStack(spacing: 6) {
+            Label("출발", systemImage: "clock").foregroundStyle(.secondary)
+            Text(session.startedAt, style: .time)
+        }.fixedSize(horizontal: true, vertical: false)
+    }
+    private func endTime(_ session: FocusSession) -> some View {
+        HStack(spacing: 6) {
+            if session.state == .paused { Text("시간표도 잠시 정차 중").foregroundStyle(.secondary) }
+            else {
+                Text("종료 예정").foregroundStyle(.secondary)
+                Text(session.projectedEnd(at: coordinator.now), style: .time)
+            }
+        }.fixedSize(horizontal: true, vertical: false)
     }
     private func updateScreenAwake() {
         UIApplication.shared.isIdleTimerDisabled = keepScreenAwake && coordinator.active != nil && scenePhase == .active

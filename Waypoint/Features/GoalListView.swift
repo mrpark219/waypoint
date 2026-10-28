@@ -6,6 +6,7 @@ struct GoalListView: View {
     @Query private var sessions: [FocusSession]
     @Environment(\.modelContext) private var context
     @Environment(FocusCoordinator.self) private var coordinator
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var creating = false
     @State private var deleting: Goal?
     @State private var editing: Goal?
@@ -26,10 +27,10 @@ struct GoalListView: View {
                     else if goals.isEmpty { emptyState }
                     summary
                     if !goals.isEmpty {
-                        HStack {
-                            Text("나의 목표와 여정").font(.title3.bold())
-                            Spacer()
-                            Button("추가", systemImage: "plus") { creating = true }.font(.subheadline.weight(.semibold))
+                        if typeSize.isAccessibilitySize {
+                            VStack(alignment: .leading, spacing: 12) { goalSectionTitle; addGoalButton }
+                        } else {
+                            HStack { goalSectionTitle; Spacer(); addGoalButton }
                         }
                         ForEach(goals) { goal in goalCard(goal) }
                     }
@@ -67,47 +68,61 @@ struct GoalListView: View {
             }
         }
     }
+    private var goalSectionTitle: some View { KoreanText("나의 목표와 여정", style: .title3, weight: .bold) }
+    private var addGoalButton: some View {
+        Button("추가", systemImage: "plus") { creating = true }.font(.subheadline.weight(.semibold))
+    }
     private var heading: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("STAY ON TRACK.").font(.caption.weight(.bold)).tracking(2.5).foregroundStyle(.blue)
-            Text(WaypointBrand.motto).font(.system(.largeTitle, design: .rounded).bold())
-            Text(WaypointBrand.promise).font(.subheadline).foregroundStyle(.secondary)
+            KoreanText(WaypointBrand.motto, style: .largeTitle, weight: .bold)
+            KoreanText(WaypointBrand.promise, style: .subheadline, color: .secondaryLabel)
         }.padding(.top, 12)
     }
     private var emptyState: some View {
         JourneyCard {
             VStack(alignment: .leading, spacing: 16) {
                 Image(systemName: "tram.fill").font(.largeTitle).foregroundStyle(.blue)
-                Text("첫 목표부터, 오래 함께").font(.title2.bold())
-                Text("지금 마음에 둔 목표 하나면 충분해요.\n목표가 생길 때마다 새로운 노선을 이어가세요.").foregroundStyle(.secondary)
+                KoreanText("첫 목표부터, 오래 함께", style: .title2, weight: .bold)
+                KoreanText("지금 마음에 둔 목표 하나면 충분해요.\n목표가 생길 때마다 새로운 노선을 이어가세요.", color: .secondaryLabel)
                 JourneyPrimaryButton(title: "첫 여정 만들기", symbol: "plus") { creating = true }.accessibilityIdentifier("createGoal")
             }
         }
     }
     private var summary: some View {
         JourneyCard {
-            HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("오늘의 집중", systemImage: "sun.max").font(.caption).foregroundStyle(.secondary)
-                    Text(FocusFormat.duration(todaySeconds)).font(.title2.bold()).monospacedDigit()
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("도착한 역").font(.caption).foregroundStyle(.secondary)
-                    Text("\(goals.flatMap(\.stations).filter { $0.state == .arrived || $0.state == .completed }.count)개").font(.title2.bold()).monospacedDigit()
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.fixedSize(horizontal: false, vertical: true)
-        }
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 20) { todaySummary; Divider(); arrivalSummary }
+            } else {
+                HStack(alignment: .top, spacing: 16) { todaySummary; Divider(); arrivalSummary }
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }.accessibilityIdentifier("focusSummary")
+    }
+    private var todaySummary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "sun.max").foregroundStyle(.secondary)
+                KoreanText("오늘의 집중", style: .caption1, color: .secondaryLabel)
+            }
+            Text(FocusFormat.duration(todaySeconds)).font(.title2.bold()).monospacedDigit()
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private var arrivalSummary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            KoreanText("도착한 역", style: .caption1, color: .secondaryLabel)
+            Text("\(goals.flatMap(\.stations).filter { $0.state == .arrived || $0.state == .completed }.count)개")
+                .font(.title2.bold()).monospacedDigit()
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private func nextJourney(_ goal: Goal) -> some View {
         JourneyCard {
             VStack(alignment: .leading, spacing: 16) {
                 HStack { Label("다음 여정", systemImage: "ticket.fill").foregroundStyle(.blue); Spacer(); Text("출발 준비").font(.caption).foregroundStyle(.secondary) }
-                Text(goal.title).font(.title2.bold())
+                KoreanText(goal.title, style: .title2, weight: .bold)
                 if let station = goal.boardingStation {
-                    Text("\(goal.origin(for: station)) → \(station.name)").font(.headline)
-                    Text("도착까지 \(FocusFormat.duration(station.remaining(at: coordinator.now))) · 전체 \(Int(goal.progress(at: coordinator.now) * 100))%")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                    KoreanText("\(goal.origin(for: station)) → \(station.name)", style: .headline)
+                    KoreanText("도착까지 \(FocusFormat.duration(station.remaining(at: coordinator.now))) · 전체 \(Int(goal.progress(at: coordinator.now) * 100))%", style: .subheadline, color: .secondaryLabel)
                 }
                 JourneyPrimaryButton(title: "집중 준비", symbol: "play.fill") { preparing = goal }.accessibilityIdentifier("prepareFocus")
             }
@@ -119,7 +134,7 @@ struct GoalListView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack { Label(state.paused ? "잠시 정차 중" : "집중 운행 중", systemImage: state.paused ? "pause.fill" : "tram.fill"); Spacer(); Image(systemName: "arrow.up.right") }
                     .font(.subheadline.weight(.semibold))
-                Text(state.goal).font(.title2.bold())
+                KoreanText(state.goal, style: .title2, weight: .bold, color: .white)
                 HStack(alignment: .firstTextBaseline) {
                     Text(FocusFormat.clock(state.remainingSeconds)).font(.system(.largeTitle, design: .rounded).bold()).monospacedDigit()
                     Spacer()
@@ -136,7 +151,7 @@ struct GoalListView: View {
                 NavigationLink { JourneyDetailView(goal: goal) } label: {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text(goal.title).font(.headline).foregroundStyle(.primary)
+                            KoreanText(goal.title, style: .headline)
                             Spacer()
                             Image(systemName: goal.isComplete ? "checkmark.seal.fill" : "chevron.right").foregroundStyle(goal.isComplete ? .blue : .secondary)
                         }
@@ -150,7 +165,7 @@ struct GoalListView: View {
                             Text("\(Int(goal.progress(at: coordinator.now) * 100))%")
                         }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).accessibilityIdentifier("goalDetails")
                 HStack {
                     if !goal.isComplete {
                         Button("집중 준비", systemImage: "play.fill") { preparing = goal }.font(.subheadline.weight(.semibold)).disabled(coordinator.active != nil)
@@ -169,11 +184,11 @@ struct GoalListView: View {
         NavigationStack {
             Form {
                 Section("Stay on Track.") {
-                    Text(WaypointBrand.motto).font(.title2.bold())
-                    Text(WaypointBrand.promise)
+                    KoreanText(WaypointBrand.motto, style: .title2, weight: .bold)
+                    KoreanText(WaypointBrand.promise)
                 }
                 Section("기차를 닮은 집중") {
-                    Text(WaypointBrand.philosophy)
+                    KoreanText(WaypointBrand.philosophy)
                     Label("방향과 시간은 출발 전에 정합니다", systemImage: "clock")
                     Label("잠시 정차해도 쌓인 시간은 그대로입니다", systemImage: "pause.circle")
                     Label("완료한 목표도 나의 여정으로 남습니다", systemImage: "point.topleft.down.to.point.bottomright.curvepath")

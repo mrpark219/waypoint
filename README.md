@@ -159,3 +159,7 @@ GPT-6.1 Terra의 리뷰를 반영해 홈 대시보드, 집중 승차권과 한 �
 이번 추가 기능은 iPhone 17 / iOS 27.0 Simulator에서 로직·저장소 테스트 31개로 검증했습니다. 한 번만 실행되는 알림 요청 구성, 권한 거부 후 복구, 예약 수정·삭제·직접 출발 시 제거, 여러 목표의 단일 실행 제한, 반복 집중 기록 보존, 시간 추가와 만료 처리를 포함합니다. 시스템 권한 응답은 주입한 알림 클라이언트로 검증하며, 실제 기기에서 알림 수신·알림 탭·Focus 모드·앱 종료 상태의 동작은 별도로 확인해야 합니다. 기존 저장소에서의 실제 버전 업그레이드도 실기기 검증 항목입니다.
 
 추가 검증 결과: Debug/Release Simulator 빌드 성공, UI 시나리오 4개(기본 생성·출발·종료, 최대 글씨 조작, 시간 연장 후 같은 화면에서 이어서 출발, 알림 권한 없이 시작 시각 저장) 통과. 출발 약속·결과·최대 글씨 화면의 첨부 캡처를 확인했습니다. 로직 테스트 결과는 `/private/tmp/WaypointContinuationFinal.xcresult`, UI 최종 결과는 `/private/tmp/WaypointScheduleUI.xcresult` 및 `/private/tmp/WaypointContinueRetest.xcresult`, Release 로그는 `/private/tmp/WaypointContinuationReleaseFinal.log`입니다.
+
+## 스플래시와 한국어 레이아웃 리뷰
+
+차창과 연속 철로를 단순한 벡터로 정리한 iOS 시작 화면을 추가했습니다. 라이트·다크 배경을 지원하고 별도의 강제 대기 시간은 없습니다. 긴 한글 본문은 단어 우선으로 줄바꿈하며, 큰 글씨에서 요약·시간표·버튼의 배치를 조정했습니다. 발견한 문제와 캡처 검증 결과는 [한국어 UI 리뷰](Docs/UITextReview.md)에 있습니다.

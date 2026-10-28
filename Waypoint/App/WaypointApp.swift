@@ -23,7 +23,10 @@ struct WaypointApp: App {
         WindowGroup {
             if let container {
                 #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("-live-layout-preview") {
+                if ProcessInfo.processInfo.arguments.contains("-launch-screen-preview") {
+                    LaunchScreenPreview().ignoresSafeArea()
+                        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-launch-preview-dark") ? .dark : .light)
+                } else if ProcessInfo.processInfo.arguments.contains("-live-layout-preview") {
                     LiveActivityPreviewGallery()
                 } else {
                     AppRootView(context: container.mainContext).modelContainer(container)

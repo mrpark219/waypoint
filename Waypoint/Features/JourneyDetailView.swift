@@ -26,7 +26,7 @@ struct JourneyDetailView: View {
                     }
                 }
                 if !goal.notes.isEmpty {
-                    JourneyCard { VStack(alignment: .leading, spacing: 8) { Text("이 여정의 이유").font(.headline); Text(goal.notes).foregroundStyle(.secondary) } }
+                    JourneyCard { VStack(alignment: .leading, spacing: 8) { Text("이 여정의 이유").font(.headline); KoreanText(goal.notes, color: .secondaryLabel) } }
                 }
                 history
             }.padding(20)
@@ -49,11 +49,10 @@ struct JourneyDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             Label(goal.isComplete ? "목적지 도착" : "나의 여정", systemImage: goal.isComplete ? "checkmark.seal.fill" : "ticket.fill")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
-            Text(goal.isComplete ? "이번 목표에 도착했어요.\n다음 여정도 함께해요." : goal.boardingStation?.name ?? goal.title)
-                .font(.system(.largeTitle, design: .rounded).bold())
+            KoreanText(goal.isComplete ? "이번 목표에 도착했어요.\n다음 여정도 함께해요." : goal.boardingStation?.name ?? goal.title, style: .largeTitle, weight: .bold)
             if let station = goal.boardingStation {
-                Text("\(goal.origin(for: station)) → \(station.name)").font(.headline).foregroundStyle(.secondary)
-                Text("이 역까지 \(FocusFormat.duration(station.remaining(at: coordinator.now))) 남았어요").font(.subheadline).foregroundStyle(.secondary)
+                KoreanText("\(goal.origin(for: station)) → \(station.name)", style: .headline, color: .secondaryLabel)
+                KoreanText("이 역까지 \(FocusFormat.duration(station.remaining(at: coordinator.now))) 남았어요", style: .subheadline, color: .secondaryLabel)
             }
             GoalStartLabel(goal: goal)
             ProgressView(value: goal.progress(at: coordinator.now))
@@ -74,14 +73,14 @@ struct JourneyDetailView: View {
                 else { Text(String(format: "%02d", index + 1)).font(.caption.bold().monospacedDigit()).foregroundStyle(current ? .blue : .secondary) }
             }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text(station.name).font(.headline)
+                KoreanText(station.name, style: .headline)
                 Text("\(FocusFormat.duration(station.focusedSeconds(at: coordinator.now))) / \(FocusFormat.duration(station.targetSeconds))")
                     .font(.subheadline).foregroundStyle(.secondary)
                 if current { Text(station.state == .waiting ? "출발을 기다리고 있어요" : "이어서 집중할 수 있어요").font(.caption).foregroundStyle(.blue) }
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 8) {
-                Text(station.state.title).font(.caption.weight(.semibold)).foregroundStyle(reached ? .blue : .secondary)
+                Text(station.state.title).font(.caption.weight(.semibold)).foregroundStyle(reached ? .blue : .secondary).fixedSize(horizontal: true, vertical: false)
                 if reached {
                     Menu {
                         Button("한 번 더 집중", systemImage: "repeat") { revisitingStation = station }
@@ -99,7 +98,7 @@ struct JourneyDetailView: View {
     }
     @ViewBuilder private var bottomAction: some View {
         if coordinator.active != nil {
-            JourneyPrimaryButton(title: "진행 중인 집중으로 돌아가기", symbol: "timer") { timer = true }
+            JourneyPrimaryButton(title: "집중으로 돌아가기", symbol: "timer") { timer = true }
                 .padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
         } else if goal.boardingStation != nil {
             JourneyPrimaryButton(title: "집중 준비", symbol: "play.fill") { preparing = true }

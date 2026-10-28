@@ -1,7 +1,7 @@
 import XCTest
 
 final class WaypointUITests: XCTestCase {
-    @MainActor private func launchJourney(largeText: Bool = false) -> XCUIApplication {
+    @MainActor private func launchJourney(largeText: Bool = false, titleName: String = "My journey") -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing"]
@@ -11,9 +11,9 @@ final class WaypointUITests: XCTestCase {
         app.buttons["createGoal"].tap()
         let title = app.textFields["goalTitle"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        title.tap(); title.typeText("My journey")
+        title.tap(); title.typeText(titleName)
         app.buttons["saveGoal"].tap()
-        XCTAssertTrue(app.staticTexts["My journey"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[titleName].firstMatch.waitForExistence(timeout: 5))
         return app
     }
     @MainActor private func capture(_ name: String, app: XCUIApplication) {
@@ -56,6 +56,51 @@ final class WaypointUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pauseFocus"].isHittable)
         XCTAssertTrue(app.buttons["finishFocus"].isHittable)
         capture("최대 글씨 집중 화면", app: app)
+    }
+    @MainActor func testLaunchScreenLightAndDark() throws {
+        let app = XCUIApplication()
+        for appearance in ["Light", "Dark"] {
+            app.launchArguments = ["-ui-testing", "-launch-screen-preview"]
+            if appearance == "Dark" { app.launchArguments.append("-launch-preview-dark") }
+            app.launch()
+            XCTAssertTrue(app.staticTexts["Waypoint"].waitForExistence(timeout: 5))
+            capture("시작 화면_\(appearance)", app: app)
+            app.terminate()
+        }
+    }
+    @MainActor func testKoreanCopyWithLongGoalAndLargestText() throws {
+        for large in [false, true] {
+            let app = launchJourney(largeText: large, titleName: "나만의 앱을 완성하고 꾸준히 성장하기")
+            app.swipeDown(); app.swipeDown()
+            capture(large ? "한글_최대글씨_홈" : "한글_기본_홈", app: app)
+            if large {
+                let arrival = app.staticTexts["도착한 역"].firstMatch
+                for _ in 0..<6 {
+                    if arrival.isHittable { break }
+                    app.swipeUp()
+                }
+                XCTAssertTrue(arrival.isHittable)
+                capture("한글_최대글씨_세로요약", app: app)
+            }
+            let detail = app.buttons["goalDetails"].firstMatch
+            for _ in 0..<6 {
+                if detail.isHittable { break }; app.swipeUp()
+            }
+            XCTAssertTrue(detail.waitForExistence(timeout: 5)); detail.tap()
+            capture(large ? "한글_최대글씨_상세" : "한글_기본_상세", app: app)
+            let prepare = app.buttons["prepareFocus"].firstMatch
+            XCTAssertTrue(prepare.waitForExistence(timeout: 5)); prepare.tap()
+            capture(large ? "한글_최대글씨_승차권" : "한글_기본_승차권", app: app)
+            let start = app.buttons["startFocus"]
+            XCTAssertTrue(start.waitForExistence(timeout: 5)); XCTAssertTrue(start.isHittable); start.tap()
+            XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["finishFocus"].isHittable)
+            capture(large ? "한글_최대글씨_집중" : "한글_기본_집중", app: app)
+            app.buttons["finishFocus"].tap(); app.buttons["현재까지 기록하고 종료"].tap()
+            XCTAssertTrue(app.staticTexts["운행을 마쳤습니다"].waitForExistence(timeout: 5))
+            capture(large ? "한글_최대글씨_결과" : "한글_기본_결과", app: app)
+            app.terminate()
+        }
     }
     @MainActor func testLiveActivityLayouts() throws {
         let app = XCUIApplication()
