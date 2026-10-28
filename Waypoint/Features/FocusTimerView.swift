@@ -5,6 +5,8 @@ struct FocusTimerView: View {
     @Environment(FocusCoordinator.self) private var coordinator
     @Environment(\.dismiss) private var dismiss
     @State private var ending = false
+    @State private var preparingStation: Station?
+    @State private var revisiting = false
     @AppStorage("keepFocusScreenAwake") private var keepScreenAwake = true
     @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize = 64.0
@@ -27,6 +29,7 @@ struct FocusTimerView: View {
                             Text(FocusFormat.clock(session.remaining(at: timeline.date)))
                                 .font(.system(size: clockSize, weight: .light, design: .rounded))
                                 .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
+                                .accessibilityIdentifier("focusCountdown")
                                 .accessibilityLabel("남은 집중 시간 \(FocusFormat.clock(session.remaining(at: timeline.date)))")
                                 .contentTransition(.numericText(countsDown: true))
                             ProgressView(value: progress)
@@ -52,6 +55,9 @@ struct FocusTimerView: View {
                             Text("Live Activities: \(coordinator.liveActivityCount)").font(.caption2).accessibilityIdentifier("liveActivityCount")
                         }
                         #endif
+                        if let notice = GoalNavigation.shared.focusNotice {
+                            Text(notice).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }
                         if let message = coordinator.activityMessage {
                             Text(message).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }
@@ -77,9 +83,12 @@ struct FocusTimerView: View {
                             }
                             .frame(maxWidth: .infinity).padding(20)
                             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                            FocusContinuationActions(session: session) { station, repeatVisit in
+                                revisiting = repeatVisit; preparingStation = station
+                            }
                         }
                         Button("여정으로 돌아가기") { dismiss() }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .buttonStyle(.bordered).controlSize(.large)
                     }
                     .frame(maxWidth: 520).padding(24).frame(maxWidth: .infinity)
                 }
@@ -94,8 +103,17 @@ struct FocusTimerView: View {
                         .buttonStyle(.borderedProminent).controlSize(.large)
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier(session.state == .paused ? "resumeFocus" : "pauseFocus")
-                        Button("집중 종료", role: .destructive) { ending = true }
-                            .accessibilityIdentifier("finishFocus")
+                        HStack(spacing: 24) {
+                            Menu {
+                                ForEach([5, 10, 25], id: \.self) { minutes in
+                                    Button("이번 집중에 \(minutes)분 추가") { _ = coordinator.extendActive(minutes: minutes) }
+                                        .disabled(session.plannedSeconds + Double(minutes) * 60 > 28800)
+                                }
+                            } label: { Label("시간 추가", systemImage: "plus.circle") }
+                                .accessibilityIdentifier("extendFocus")
+                            Button("집중 종료", role: .destructive) { ending = true }
+                                .accessibilityIdentifier("finishFocus")
+                        }.font(.subheadline)
                     }
                     .padding(.horizontal, 24).padding(.vertical, 12)
                     .frame(maxWidth: .infinity)
@@ -118,6 +136,14 @@ struct FocusTimerView: View {
                 }
             }
         }
+        .sheet(item: $preparingStation) { station in
+            if let goal = station.goal {
+                FocusPreparationView(goal: goal, stationOverride: station, revisiting: revisiting, onStarted: {})
+            }
+        }
+        .alert("운행을 변경하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
+            Button("확인") { coordinator.errorMessage = nil }
+        } message: { Text(coordinator.errorMessage ?? "") }
         .onAppear(perform: updateScreenAwake)
         .onChange(of: keepScreenAwake) { _, _ in updateScreenAwake() }
         .onChange(of: scenePhase) { _, _ in updateScreenAwake() }

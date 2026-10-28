@@ -25,6 +25,9 @@ enum SessionState: String, Codable {
     var createdAt: Date = Date()
     var sortOrder: Int = 0
     var status: String = "active"
+    var plannedStartAt: Date?
+    var startReminderEnabled: Bool = false
+    var reminderStateRaw: String = "off"
     @Relationship(deleteRule: .cascade, inverse: \Station.goal)
     var stations: [Station] = []
 
@@ -32,6 +35,10 @@ enum SessionState: String, Codable {
         self.title = title
         self.notes = notes
         self.sortOrder = sortOrder
+    }
+    var reminderState: GoalReminderState {
+        get { GoalReminderState(rawValue: reminderStateRaw) ?? .off }
+        set { reminderStateRaw = newValue.rawValue }
     }
     var orderedStations: [Station] { stations.sorted { $0.sortOrder < $1.sortOrder } }
     var targetSeconds: TimeInterval { stations.reduce(0) { $0 + $1.targetSeconds } }
@@ -96,6 +103,7 @@ struct FocusSpan: Codable {
     var accumulatedSeconds: TimeInterval = 0
     var spansData: Data = Data()
     var plannedSeconds: TimeInterval = 1500
+    var isExtraFocus: Bool = false
     var stateRaw: String = SessionState.running.rawValue
 
     init(station: Station, duration: TimeInterval, at date: Date = .now) {

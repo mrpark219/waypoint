@@ -2,6 +2,7 @@ import Testing
 import SwiftData
 import Foundation
 import CoreGraphics
+import UserNotifications
 @testable import Waypoint
 
 @Suite(.serialized) @MainActor
@@ -198,6 +199,28 @@ struct WaypointTests {
         #expect(coordinator.active?.id == id)
         #expect(coordinator.active?.elapsed(at: base.addingTimeInterval(45)) == 45)
     }
+    @Test func reminderAndExtraFocusSurviveDiskReopen() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("store")
+        defer {
+            for suffix in ["", "-shm", "-wal"] { try? FileManager.default.removeItem(atPath: url.path + suffix) }
+        }
+        let start = base.addingTimeInterval(3600)
+        do {
+            let store = try container(url: url)
+            let (goal, station, _) = journey(store.mainContext)
+            goal.plannedStartAt = start; goal.startReminderEnabled = true; goal.reminderState = .scheduled
+            let session = FocusSession(station: station, duration: 60, at: base)
+            session.isExtraFocus = true; session.finish(at: base.addingTimeInterval(45))
+            store.mainContext.insert(session); try store.mainContext.save()
+        }
+        let reopened = try container(url: url)
+        let goal = try #require(reopened.mainContext.fetch(FetchDescriptor<Goal>()).first)
+        let session = try #require(reopened.mainContext.fetch(FetchDescriptor<FocusSession>()).first)
+        #expect(goal.plannedStartAt == start)
+        #expect(goal.startReminderEnabled && goal.reminderState == .scheduled)
+        #expect(session.isExtraFocus && session.elapsed() == 45)
+        #expect(session.station?.goal?.id == goal.id)
+    }
     @Test func calendarTotalsSplitMidnightAndExcludePause() {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let midnight = calendar.startOfDay(for: base)
@@ -300,5 +323,161 @@ struct WaypointTests {
                 #expect(curve.point(at: 1, offset: 6) == route.curve(segment + 1).point(at: 0, offset: 6))
             }
         }
+    }
+    @Test func parallelGoalsAllowOnlyOneRunningOrPausedSession() throws {
+        let store = try container(); let context = store.mainContext
+        let (a, firstA, _) = journey(context)
+        let (b, firstB, _) = journey(context); b.title = "두 번째 프로젝트"
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: firstA, duration: 120, at: base))
+        #expect(!coordinator.board(station: firstB, duration: 120, at: base))
+        coordinator.pause(at: base.addingTimeInterval(30))
+        #expect(!coordinator.board(station: firstB, duration: 120, at: base.addingTimeInterval(40)))
+        coordinator.finish(at: base.addingTimeInterval(50))
+        #expect(coordinator.board(station: firstB, duration: 120, at: base.addingTimeInterval(60)))
+        #expect(a.focusedSeconds(at: base.addingTimeInterval(80)) == 30)
+        #expect(b.focusedSeconds(at: base.addingTimeInterval(80)) == 20)
+        #expect(try context.fetch(FetchDescriptor<FocusSession>()).filter { $0.state.isActive }.count == 1)
+    }
+    @Test func repeatStationCreatesNewRecordWithoutAdvancingRoute() throws {
+        let store = try container(); let context = store.mainContext
+        let (goal, first, next) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 120, at: base))
+        let original = try #require(coordinator.active?.id)
+        coordinator.finish(at: base.addingTimeInterval(120))
+        #expect(coordinator.board(station: first, duration: 60, revisiting: true, at: base.addingTimeInterval(180)))
+        #expect(first.state == .arrived)
+        #expect(next.state == .waiting)
+        #expect(coordinator.active?.id != original)
+        coordinator.finish(at: base.addingTimeInterval(240))
+        #expect(first.focusedSeconds() == 180)
+        #expect(abs(goal.progress() - 0.4) < 0.0001)
+        #expect(coordinator.lastSession?.isExtraFocus == true)
+        #expect(next.state == .waiting)
+        #expect(coordinator.board(station: next, duration: 180, at: base.addingTimeInterval(300)))
+        #expect(first.state == .completed)
+        #expect(try context.fetchCount(FetchDescriptor<FocusSession>()) == 3)
+    }
+    @Test func extendingRunningAndPausedSessionsNeverCreditsExtraTime() throws {
+        let store = try container(); let context = store.mainContext
+        let (_, first, _) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 120, at: base))
+        let session = try #require(coordinator.active)
+        #expect(coordinator.extendActive(minutes: 5, at: base.addingTimeInterval(30)))
+        #expect(session.plannedSeconds == 420)
+        #expect(session.elapsed(at: base.addingTimeInterval(30)) == 30)
+        coordinator.pause(at: base.addingTimeInterval(40))
+        #expect(coordinator.extendActive(minutes: 10, at: base.addingTimeInterval(1000)))
+        #expect(session.state == .paused)
+        #expect(session.elapsed() == 40)
+        #expect(session.remaining() == 980)
+        coordinator.resume(at: base.addingTimeInterval(1100))
+        coordinator.finish(at: base.addingTimeInterval(1130))
+        #expect(session.elapsed() == 70)
+        #expect(first.focusedSeconds() == 70)
+        #expect(first.targetSeconds == 120)
+    }
+    @Test func extensionCannotResurrectExpiredSessionOrExceedEightHours() throws {
+        let store = try container(); let context = store.mainContext
+        let (_, first, _) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 60, at: base))
+        let session = try #require(coordinator.active)
+        #expect(!coordinator.extendActive(minutes: 5, at: base.addingTimeInterval(120)))
+        #expect(session.state == .completed)
+        #expect(session.plannedSeconds == 60)
+        #expect(session.elapsed() == 60)
+        #expect(coordinator.active == nil)
+        #expect(coordinator.board(station: first, duration: 28800, at: base.addingTimeInterval(180)))
+        #expect(!coordinator.extendActive(minutes: 1, at: base.addingTimeInterval(181)))
+        #expect(coordinator.active?.plannedSeconds == 28800)
+    }
+    @Test func addingStationTimeReopensItWithoutErasingRecords() throws {
+        let store = try container(); let context = store.mainContext
+        let (_, first, next) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 120, at: base))
+        coordinator.finish(at: base.addingTimeInterval(120))
+        let originalIDs = first.sessions.map(\.id)
+        #expect(coordinator.addStationTime(first, minutes: 15))
+        #expect(first.targetSeconds == 1020)
+        #expect(first.focusedSeconds() == 120)
+        #expect(first.state == .waiting)
+        #expect(first.sessions.map(\.id) == originalIDs)
+        #expect(next.state == .waiting)
+        #expect(!coordinator.board(station: next, duration: 60, at: base.addingTimeInterval(150)))
+        #expect(coordinator.board(station: first, duration: 60, at: base.addingTimeInterval(180)))
+    }
+    @Test func reminderRequestIsOneShotAndRoutesOnlyToItsGoal() throws {
+        let id = UUID(), date = Date.now.addingTimeInterval(3600)
+        let plan = GoalReminderPlan(goalID: id, title: "새 프로젝트", date: date)
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        let request = plan.request(calendar: calendar)
+        let trigger = try #require(request.trigger as? UNCalendarNotificationTrigger)
+        #expect(!trigger.repeats)
+        #expect(trigger.dateComponents.timeZone == calendar.timeZone)
+        #expect(GoalReminderPlan.goalID(from: plan.url) == id)
+        #expect(GoalReminderPlan.goalID(from: URL(string: "https://goal/\(id)")!) == nil)
+        #expect(GoalReminderPlan.goalID(from: URL(string: "waypoint://goal/\(id)/extra")!) == nil)
+        #expect(GoalReminderPlan(goalID: id, title: "수정", date: date.addingTimeInterval(60)).identifier == request.identifier)
+        #expect(request.content.userInfo["goalID"] as? String == id.uuidString)
+    }
+    @Test func reminderReconciliationHandlesEditsDeletionAndStarting() async throws {
+        let store = try container(); let context = store.mainContext
+        let (goal, first, _) = journey(context)
+        let (other, _, _) = journey(context); other.title = "병렬 프로젝트"
+        let date = Date.now.addingTimeInterval(3600)
+        goal.plannedStartAt = date; goal.startReminderEnabled = true
+        other.plannedStartAt = date.addingTimeInterval(600); other.startReminderEnabled = true
+        try context.save()
+        let client = RecordingReminderClient()
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false, reminderClient: client)
+        #expect(await coordinator.synchronizeReminders(requestPermission: true) == nil)
+        #expect(await client.latestPlans().count == 2)
+        #expect(goal.reminderState == .scheduled)
+        #expect(coordinator.active == nil)
+        goal.title = "수정한 제목"; goal.plannedStartAt = date.addingTimeInterval(1800)
+        context.delete(other); try context.save()
+        _ = await coordinator.synchronizeReminders()
+        let plans = await client.latestPlans()
+        #expect(plans.count == 1)
+        #expect(plans.first?.title == "수정한 제목")
+        #expect(plans.first?.date == date.addingTimeInterval(1800))
+        #expect(coordinator.board(station: first, duration: 120))
+        _ = await coordinator.synchronizeReminders()
+        #expect(await client.latestPlans().isEmpty)
+        #expect(!goal.startReminderEnabled)
+        #expect(goal.reminderState == .off)
+    }
+    @Test func deniedReminderKeepsGoalAndCanRecoverAfterPermissionChanges() async throws {
+        let store = try container(); let context = store.mainContext
+        let (goal, _, _) = journey(context)
+        goal.plannedStartAt = .now.addingTimeInterval(3600); goal.startReminderEnabled = true
+        try context.save()
+        let client = RecordingReminderClient(allowed: false)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false, reminderClient: client)
+        #expect(await coordinator.synchronizeReminders(requestPermission: true) != nil)
+        #expect(goal.reminderState == .denied)
+        #expect(goal.startReminderEnabled)
+        #expect(try context.fetchCount(FetchDescriptor<Goal>()) == 1)
+        #expect(coordinator.active == nil)
+        await client.setAllowed(true)
+        _ = await coordinator.synchronizeReminders()
+        #expect(goal.reminderState == .scheduled)
+    }
+}
+
+private actor RecordingReminderClient: GoalReminderClient {
+    private var plans: [GoalReminderPlan] = []
+    private var allowed: Bool
+    init(allowed: Bool = true) { self.allowed = allowed }
+    func setAllowed(_ value: Bool) { allowed = value }
+    func latestPlans() -> [GoalReminderPlan] { plans }
+    func synchronize(plans: [GoalReminderPlan], requestPermission: Bool, at date: Date) async -> GoalReminderOutcome {
+        self.plans = plans
+        let values = Dictionary(uniqueKeysWithValues: plans.map { ($0.goalID, $0.date <= date ? GoalReminderState.past : allowed ? .scheduled : .denied) })
+        return .init(states: values, notice: allowed ? nil : "알림 권한이 없습니다")
     }
 }

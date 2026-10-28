@@ -11,7 +11,9 @@ struct GoalListView: View {
     @State private var editing: Goal?
     @State private var preparing: Goal?
     @State private var showingTimer = false
+    @State private var startAfterPreparation = false
     @State private var showingInfo = false
+    @State private var notificationGoal: Goal?
     private var nextGoal: Goal? { goals.first { !$0.isComplete && $0.boardingStation != nil } }
     private var todaySeconds: Double { sessions.reduce(0) { $0 + $1.focusedSeconds(on: coordinator.now, at: coordinator.now) } }
     var body: some View {
@@ -39,9 +41,22 @@ struct GoalListView: View {
                 ToolbarItem(placement: .topBarLeading) { Button("앱 안내", systemImage: "info.circle") { showingInfo = true } }
                 ToolbarItem(placement: .topBarTrailing) { Button("목표 추가", systemImage: "plus") { creating = true }.accessibilityIdentifier("addGoal") }
             }
+            .navigationDestination(item: $notificationGoal) { JourneyDetailView(goal: $0) }
+            .onChange(of: GoalNavigation.shared.requestedGoalID, initial: true) { _, id in
+                guard let id else { return }
+                if let goal = goals.first(where: { $0.id == id }) {
+                    notificationGoal = goal
+                    if let activeGoal = coordinator.active?.station?.goal, activeGoal.id != goal.id {
+                        GoalNavigation.shared.focusNotice = "\(goal.title)의 시작 알림을 받았어요. 현재 \(activeGoal.title)의 집중을 종료한 뒤 이 목표를 확인할 수 있습니다."
+                    }
+                } else { coordinator.errorMessage = "알림의 목표가 삭제되었거나 현재 저장소에서 찾을 수 없습니다." }
+                GoalNavigation.shared.requestedGoalID = nil
+            }
             .sheet(isPresented: $creating) { GoalEditorView(goal: nil, nextOrder: goals.count) }
             .sheet(item: $editing) { GoalEditorView(goal: $0) }
-            .sheet(item: $preparing) { FocusPreparationView(goal: $0) }
+            .sheet(item: $preparing, onDismiss: {
+                if startAfterPreparation { startAfterPreparation = false; showingTimer = true }
+            }) { FocusPreparationView(goal: $0, onStarted: { startAfterPreparation = true }) }
             .fullScreenCover(isPresented: $showingTimer) { NavigationStack { FocusTimerView() } }
             .sheet(isPresented: $showingInfo) { appInfo }
             .confirmationDialog("이 여정과 모든 집중 기록을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
@@ -127,6 +142,7 @@ struct GoalListView: View {
                         }
                         Text(goal.isComplete ? "모든 역에 도착했어요" : goal.boardingStation.map { "다음 역 · \($0.name)" } ?? "여정을 확인하세요")
                             .font(.subheadline).foregroundStyle(.secondary)
+                        GoalStartLabel(goal: goal)
                         ProgressView(value: goal.progress(at: coordinator.now))
                         HStack {
                             Text(FocusFormat.duration(goal.focusedSeconds(at: coordinator.now)))
@@ -161,6 +177,7 @@ struct GoalListView: View {
                     Label("방향과 시간은 출발 전에 정합니다", systemImage: "clock")
                     Label("잠시 정차해도 쌓인 시간은 그대로입니다", systemImage: "pause.circle")
                     Label("완료한 목표도 나의 여정으로 남습니다", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    Text("여러 목표를 함께 관리할 수 있지만, 집중은 한 번에 하나만 실행됩니다. 일시정지한 운행도 종료한 뒤 다른 목표로 이동합니다.")
                 }
                 Section("화면을 잠가도 괜찮아요") {
                     Text("집중 시간은 실제 시각으로 계산합니다. 홈으로 나가거나 화면을 잠가도 운행은 계속되며 앱을 다시 열면 복원됩니다.")

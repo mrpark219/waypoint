@@ -1,11 +1,13 @@
 import SwiftUI
 import SwiftData
+import UserNotifications
 
 @main
 struct WaypointApp: App {
     private let container: ModelContainer?
     private let startupError: String?
     init() {
+        UNUserNotificationCenter.current().delegate = GoalNotificationDelegate.shared
         do {
             // Retain the template Item model to open existing stores without deleting user data.
             let schema = Schema([Item.self, Goal.self, Station.self, FocusSession.self])
@@ -58,6 +60,7 @@ struct AppRootView: View {
             }
             .onOpenURL { url in
                 if url.scheme == "waypoint", url.host == "focus" { coordinator.recover(); showTimer = true }
+                else { GoalNavigation.shared.open(url) }
             }
             .sheet(isPresented: $showTimer) { NavigationStack { FocusTimerView().environment(coordinator) } }
             .alert("문제가 발생했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {

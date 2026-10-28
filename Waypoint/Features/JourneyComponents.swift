@@ -69,10 +69,13 @@ extension Goal {
 
 struct FocusPreparationView: View {
     let goal: Goal
+    var stationOverride: Station? = nil
+    var revisiting = false
+    var onStarted: () -> Void
+    private var selectedStation: Station? { stationOverride ?? goal.boardingStation }
     @Environment(FocusCoordinator.self) private var coordinator
     @Environment(\.dismiss) private var dismiss
     @State private var minutes = 25
-    @State private var showingTimer = false
     @State private var initialized = false
     var body: some View {
         NavigationStack {
@@ -80,24 +83,24 @@ struct FocusPreparationView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Text("방향과 시간을 정하고,\n선로에 맡겨 보세요.").font(.largeTitle.bold())
                     Text("출발한 뒤에는 지금의 할 일에만 집중하세요.").foregroundStyle(.secondary)
-                    if let station = goal.boardingStation {
+                    if let station = selectedStation {
                         JourneyCard {
                             VStack(alignment: .leading, spacing: 16) {
                                 HStack { Label("집중 승차권", systemImage: "ticket.fill").foregroundStyle(.blue); Spacer(); Text("WAYPOINT").font(.caption.weight(.semibold)).tracking(2) }
                                 Text(goal.title).font(.title2.bold())
                                 Divider()
                                 Text("\(goal.origin(for: station)) → \(station.name)").font(.headline)
-                                Text("역 도착까지 \(FocusFormat.clock(station.remaining()))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(revisiting ? "이 역에서 기록을 더 쌓는 운행" : "역 도착까지 \(FocusFormat.clock(station.remaining()))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
                         VStack(alignment: .leading, spacing: 12) {
                             Text("이번 집중 시간").font(.headline)
-                            FocusDurationPicker(minutes: $minutes, remainingMinutes: min(480, max(1, Int(ceil(station.remaining() / 60)))))
+                            FocusDurationPicker(minutes: $minutes, remainingMinutes: revisiting ? nil : min(480, max(1, Int(ceil(station.remaining() / 60)))))
                             if (1...480).contains(minutes) {
                                 JourneyTimetableView(minutes: minutes)
                             }
                             if !(1...480).contains(minutes) { Text("1~480분으로 설정해 주세요.").font(.footnote).foregroundStyle(.red) }
-                            if Double(minutes) * 60 > station.remaining() {
+                            if !revisiting && Double(minutes) * 60 > station.remaining() {
                                 Text("도착 후 남는 집중 시간도 이 역의 기록에 보관됩니다.").font(.footnote).foregroundStyle(.secondary)
                             }
                         }
@@ -109,18 +112,19 @@ struct FocusPreparationView: View {
             .navigationTitle("출발 준비").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
-                if let station = goal.boardingStation {
+                if let station = selectedStation {
                     JourneyPrimaryButton(title: "\(minutes)분 집중 시작", symbol: "play.fill") {
-                        if coordinator.board(station: station, duration: Double(minutes) * 60) { showingTimer = true }
+                        if coordinator.board(station: station, duration: Double(minutes) * 60, revisiting: revisiting) {
+                            onStarted(); dismiss()
+                        }
                     }.accessibilityIdentifier("startFocus")
                         .disabled(!(1...480).contains(minutes) || coordinator.active != nil)
                         .padding(.horizontal, 24).padding(.vertical, 12).background(.bar)
                 }
             }
-            .fullScreenCover(isPresented: $showingTimer, onDismiss: { dismiss() }) { NavigationStack { FocusTimerView() } }
             .onAppear {
                 guard !initialized else { return }; initialized = true
-                minutes = min(25, max(1, Int(ceil((goal.boardingStation?.remaining() ?? 1500) / 60))))
+                minutes = revisiting ? 25 : min(25, max(1, Int(ceil((selectedStation?.remaining() ?? 1500) / 60))))
             }
             .alert("출발하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
                 Button("확인") { coordinator.errorMessage = nil }
@@ -158,6 +162,21 @@ private struct JourneyTimetableView: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.subheadline.weight(.semibold)).monospacedDigit().fixedSize(horizontal: true, vertical: false)
+        }
+    }
+}
+
+struct GoalStartLabel: View {
+    let goal: Goal
+    var body: some View {
+        if let date = goal.plannedStartAt {
+            VStack(alignment: .leading, spacing: 4) {
+                Label { Text(date, format: .dateTime.month().day().hour().minute()) } icon: { Image(systemName: "calendar.badge.clock") }
+                if goal.startReminderEnabled {
+                    Text(goal.reminderState.title)
+                        .foregroundStyle(goal.reminderState == .denied || goal.reminderState == .failed ? Color.orange : Color.secondary)
+                } else { Text("시작 시각 · 알림 꺼짐").foregroundStyle(.secondary) }
+            }.font(.caption).accessibilityElement(children: .combine)
         }
     }
 }

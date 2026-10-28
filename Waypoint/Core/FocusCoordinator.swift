@@ -15,8 +15,15 @@ import WidgetKit
     var activityMessage: String?
     var liveActivityCount = 0
     private var activityTask: Task<Void, Never>?
+    private var reminderTask: Task<String?, Never>?
+    private let reminderClient: any GoalReminderClient
+    private let reminderIntegration: Bool
 
-    init(context: ModelContext, externalIntegration: Bool = true) { self.context = context; self.externalIntegration = externalIntegration }
+    init(context: ModelContext, externalIntegration: Bool = true, reminderClient: (any GoalReminderClient)? = nil) {
+        self.context = context; self.externalIntegration = externalIntegration
+        self.reminderClient = reminderClient ?? SystemGoalReminderClient()
+        self.reminderIntegration = externalIntegration || reminderClient != nil
+    }
 
     @discardableResult
     func save(_ action: () -> Void) -> Bool {
@@ -55,10 +62,14 @@ import WidgetKit
     }
     /// The explicit boarding action departs and starts a session in one save.
     @discardableResult
-    func board(station: Station, duration: TimeInterval, at date: Date = .now) -> Bool {
-        guard active == nil, let goal = station.goal,
-              station.state == .waiting || station.state == .traveling,
-              (60...28800).contains(duration) else { return false }
+    func board(station: Station, duration: TimeInterval, revisiting: Bool = false, at date: Date = .now) -> Bool {
+        guard active == nil else {
+            errorMessage = "진행 중인 집중을 기록하고 종료한 뒤 다른 일을 시작해 주세요. 일시정지 중에도 한 번에 하나의 일만 진행합니다."
+            return false
+        }
+        guard let goal = station.goal, duration.isFinite, (60...28800).contains(duration) else { return false }
+        let reached = station.state == .arrived || station.state == .completed
+        guard revisiting ? reached : (station.state == .waiting || station.state == .traveling) else { return false }
         let ordered = goal.orderedStations
         guard let index = ordered.firstIndex(where: { $0.id == station.id }),
               ordered.prefix(index).allSatisfy({ $0.state == .arrived || $0.state == .completed }) else { return false }
@@ -68,22 +79,53 @@ import WidgetKit
             }
         } catch { errorMessage = "집중 기록을 확인하지 못했습니다: \(error.localizedDescription)"; return false }
         let session = FocusSession(station: station, duration: duration, at: date)
+        session.isExtraFocus = revisiting
         guard save({
-            for previous in ordered.prefix(index) { previous.state = .completed }
-            station.state = .traveling
+            if !revisiting {
+                for previous in ordered.prefix(index) { previous.state = .completed }
+                station.state = .traveling
+            }
+            goal.startReminderEnabled = false
+            goal.reminderState = .off
             context.insert(session)
         }) else { return false }
+        GoalNavigation.shared.focusNotice = nil
         now = date; active = session; lastSession = nil; publish(at: date)
         return true
     }
     func start(station: Station, duration: TimeInterval, at date: Date = .now) {
-        guard active == nil, station.state == .traveling else { return }
-        // Check persistent storage as well as the observable pointer.
-        guard let sessions = try? context.fetch(FetchDescriptor<FocusSession>()), !sessions.contains(where: { $0.state.isActive }) else {
-            errorMessage = "이미 진행 중인 집중 세션이 있습니다."; return
+        guard station.state == .traveling else { return }
+        _ = board(station: station, duration: duration, at: date)
+    }
+    @discardableResult
+    func extendActive(minutes: Int, at date: Date = .now) -> Bool {
+        guard (1...480).contains(minutes) else { return false }
+        tick(at: date)
+        guard let session = active, session.state.isActive else {
+            errorMessage = "이미 끝난 집중은 변경하지 않습니다. 결과 화면에서 새 집중을 이어가 주세요."
+            return false
         }
-        let session = FocusSession(station: station, duration: duration, at: date)
-        if save({ context.insert(session) }) { now = date; active = session; publish(at: date) }
+        let extra = Double(minutes) * 60
+        guard session.plannedSeconds + extra <= 28800 else {
+            errorMessage = "한 번의 집중은 최대 8시간입니다. 기록 후 새 집중을 시작해 주세요."; return false
+        }
+        if save({ session.plannedSeconds += extra }) { now = date; publish(at: date); return true }
+        return false
+    }
+    @discardableResult
+    func addStationTime(_ station: Station, minutes: Int) -> Bool {
+        guard active == nil, (1...480).contains(minutes), station.targetSeconds + Double(minutes) * 60 <= 28800 else {
+            errorMessage = "집중을 종료한 뒤 역의 목표 시간을 추가해 주세요. 한 역은 최대 480분입니다."; return false
+        }
+        if save({
+            station.targetSeconds += Double(minutes) * 60
+            if station.remaining() > 0 { station.state = .waiting }
+            station.goal?.reconcile()
+        }) {
+            if lastSession?.station?.id == station.id { lastOutcome = "이 역의 목표 시간을 \(minutes)분 늘렸어요. 쌓인 기록은 그대로 두고 이어서 집중할 수 있습니다." }
+            publish(); return true
+        }
+        return false
     }
     func pause(at date: Date = .now) {
         guard let active else { return }
@@ -109,6 +151,7 @@ import WidgetKit
         let cancelled = session.state == .cancelled
         lastSession = session
         if cancelled { lastOutcome = "이번 집중은 취소했습니다. 이전에 쌓은 기록은 그대로 남아 있어요." }
+        else if session.isExtraFocus { lastOutcome = "이 역에서 집중을 한 번 더 쌓았어요. 이전 기록과 다음 역의 진행은 그대로 유지됩니다." }
         else if session.station?.goal?.isComplete == true { lastOutcome = "이 목표의 모든 역에 도착했어요. 지나온 집중을 간직하고, 다음 목표도 함께 이어가요." }
         else if session.station?.state == .arrived { lastOutcome = "이번 역에 도착했어요. 잠시 쉬고, 준비되면 다음 역으로 직접 출발하세요." }
         else { lastOutcome = "목적지에 한 걸음 더 가까워졌어요. 다음 집중도 이 역에서 이어갑니다." }
@@ -143,6 +186,7 @@ import WidgetKit
                      progress: goal.progress(at: date), focusedSeconds: goal.focusedSeconds(at: date), todaySeconds: today, generatedAt: date)
     }
     func publish(at date: Date = .now, ending: FocusSession? = nil) {
+        if reminderIntegration { Task { @MainActor [weak self] in _ = await self?.synchronizeReminders() } }
         guard externalIntegration else { return }
         if let url = SnapshotStore.sharedURL {
             do { try SnapshotStore.write(snapshot(at: date), to: url); WidgetCenter.shared.reloadAllTimelines() }
@@ -160,6 +204,39 @@ import WidgetKit
             self.liveActivityCount = Activity<FocusAttributes>.activities.count
         }
     }
+    @discardableResult
+    func synchronizeReminders(requestPermission: Bool = false, at date: Date = .now) async -> String? {
+        guard reminderIntegration else { return requestPermission ? "목표와 시작 시각은 저장했습니다. 테스트 모드에서는 시스템 알림을 예약하지 않습니다." : nil }
+        let previous = reminderTask
+        let task = Task { @MainActor [weak self] () -> String? in
+            _ = await previous?.value
+            guard let self else { return nil }
+            do {
+                let goals = try self.context.fetch(FetchDescriptor<Goal>())
+                let plans = goals.compactMap { goal -> GoalReminderPlan? in
+                    guard goal.startReminderEnabled, let start = goal.plannedStartAt else { return nil }
+                    return .init(goalID: goal.id, title: goal.title, date: start)
+                }
+                let outcome = await self.reminderClient.synchronize(plans: plans, requestPermission: requestPermission, at: date)
+                // Re-fetch after permission dialogs: a goal may have changed or been deleted while awaiting.
+                let current = try self.context.fetch(FetchDescriptor<Goal>())
+                var changed = false
+                for goal in current {
+                    let state: GoalReminderState
+                    if !goal.startReminderEnabled { state = .off }
+                    else if let sent = plans.first(where: { $0.goalID == goal.id }), sent.date == goal.plannedStartAt && sent.title == goal.title {
+                        state = outcome.states[goal.id] ?? .failed
+                    } else { continue }
+                    if goal.reminderState != state { goal.reminderState = state; changed = true }
+                }
+                if changed { try self.context.save() }
+                return outcome.notice
+            } catch { return "목표는 저장했지만 시작 알림을 갱신하지 못했습니다. \(error.localizedDescription)" }
+        }
+        reminderTask = task
+        return await task.value
+    }
+
 }
 
 // ActivityKit objects stay in the concurrent task; only Sendable presentation values cross actors.

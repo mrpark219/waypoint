@@ -103,4 +103,45 @@ final class WaypointUITests: XCTestCase {
         if !end.waitForExistence(timeout: 3) { app.buttons["finishFocus"].tap() }
         XCTAssertTrue(end.waitForExistence(timeout: 5)); end.tap()
     }
+    @MainActor func testPlannedStartCanBeSavedWithoutNotificationPermission() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(); app.launchArguments = ["-ui-testing"]; app.launch()
+        XCTAssertTrue(app.buttons["createGoal"].waitForExistence(timeout: 10)); app.buttons["createGoal"].tap()
+        let title = app.textFields["goalTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5)); title.tap(); title.typeText("Planned journey")
+        let schedule = app.switches["scheduleStart"]
+        if !schedule.isHittable { app.swipeUp() }
+        XCTAssertTrue(schedule.waitForExistence(timeout: 5))
+        schedule.switches.firstMatch.tap()
+        XCTAssertEqual(schedule.value as? String, "1")
+        let reminder = app.switches["startReminder"]
+        if !reminder.isHittable { app.swipeUp() }
+        XCTAssertTrue(reminder.waitForExistence(timeout: 5))
+        XCTAssertEqual(reminder.value as? String, "0")
+        capture("출발 약속 설정", app: app)
+        app.buttons["saveGoal"].tap()
+        XCTAssertTrue(app.staticTexts["Planned journey"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["시작 시각 · 알림 꺼짐"].firstMatch.waitForExistence(timeout: 5))
+    }
+    @MainActor func testContinueAndExtendWithoutCreatingAnotherTimerScreen() throws {
+        let app = launchJourney()
+        let prepare = app.buttons["prepareFocus"].firstMatch
+        if !prepare.isHittable { app.swipeUp() }; prepare.tap()
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.buttons["extendFocus"].waitForExistence(timeout: 5))
+        app.buttons["extendFocus"].tap()
+        app.buttons["이번 집중에 5분 추가"].tap()
+        let clock = app.staticTexts["focusCountdown"]
+        XCTAssertTrue(clock.waitForExistence(timeout: 5))
+        XCTAssertTrue(clock.label.contains("29:") || clock.label.contains("30:"))
+        app.buttons["finishFocus"].tap(); app.buttons["현재까지 기록하고 종료"].tap()
+        capture("이어서 집중과 목표 시간 추가", app: app)
+        let continuation = app.buttons["continueFocus"]
+        XCTAssertTrue(continuation.waitForExistence(timeout: 5))
+        if !continuation.isHittable { app.swipeUp() }; continuation.tap()
+        XCTAssertTrue(app.buttons["startFocus"].waitForExistence(timeout: 5)); app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "pauseFocus").count, 1)
+        app.buttons["finishFocus"].tap(); app.buttons["현재까지 기록하고 종료"].tap()
+    }
 }

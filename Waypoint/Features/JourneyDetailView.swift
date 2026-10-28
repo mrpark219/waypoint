@@ -6,7 +6,9 @@ struct JourneyDetailView: View {
     @State private var editing = false
     @State private var preparing = false
     @State private var timer = false
+    @State private var startAfterPreparation = false
     @State private var showHistory = false
+    @State private var revisitingStation: Station?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -34,8 +36,14 @@ struct JourneyDetailView: View {
         .toolbar { Button("여정 편집", systemImage: "pencil") { editing = true }.disabled(coordinator.active?.station?.goal?.id == goal.id) }
         .safeAreaInset(edge: .bottom) { bottomAction }
         .sheet(isPresented: $editing) { GoalEditorView(goal: goal) }
-        .sheet(isPresented: $preparing) { FocusPreparationView(goal: goal) }
+        .sheet(isPresented: $preparing, onDismiss: showPreparedTimer) { FocusPreparationView(goal: goal, onStarted: { startAfterPreparation = true }) }
+        .sheet(item: $revisitingStation, onDismiss: showPreparedTimer) { station in
+            FocusPreparationView(goal: goal, stationOverride: station, revisiting: true, onStarted: { startAfterPreparation = true })
+        }
         .fullScreenCover(isPresented: $timer) { NavigationStack { FocusTimerView() } }
+    }
+    private func showPreparedTimer() {
+        if startAfterPreparation { startAfterPreparation = false; timer = true }
     }
     private var overview: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -47,6 +55,7 @@ struct JourneyDetailView: View {
                 Text("\(goal.origin(for: station)) → \(station.name)").font(.headline).foregroundStyle(.secondary)
                 Text("이 역까지 \(FocusFormat.duration(station.remaining(at: coordinator.now))) 남았어요").font(.subheadline).foregroundStyle(.secondary)
             }
+            GoalStartLabel(goal: goal)
             ProgressView(value: goal.progress(at: coordinator.now))
             HStack {
                 Text("전체 \(Int(goal.progress(at: coordinator.now) * 100))%")
@@ -71,7 +80,19 @@ struct JourneyDetailView: View {
                 if current { Text(station.state == .waiting ? "출발을 기다리고 있어요" : "이어서 집중할 수 있어요").font(.caption).foregroundStyle(.blue) }
             }
             Spacer(minLength: 0)
-            Text(station.state.title).font(.caption.weight(.semibold)).foregroundStyle(reached ? .blue : .secondary)
+            VStack(alignment: .trailing, spacing: 8) {
+                Text(station.state.title).font(.caption.weight(.semibold)).foregroundStyle(reached ? .blue : .secondary)
+                if reached {
+                    Menu {
+                        Button("한 번 더 집중", systemImage: "repeat") { revisitingStation = station }
+                        ForEach([5, 15, 25], id: \.self) { minutes in
+                            Button("목표에 \(minutes)분 추가") { _ = coordinator.addStationTime(station, minutes: minutes) }
+                                .disabled(station.targetSeconds + Double(minutes) * 60 > 28800)
+                        }
+                    } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+                        .accessibilityLabel("\(station.name) 추가 집중").disabled(coordinator.active != nil)
+                }
+            }
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
             .accessibilityElement(children: .combine)

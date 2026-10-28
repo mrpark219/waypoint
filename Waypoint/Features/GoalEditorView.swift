@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 private struct StationDraft: Identifiable {
     var id: UUID = UUID()
@@ -22,11 +23,23 @@ struct GoalEditorView: View {
     @State private var pendingDeletion: Set<UUID> = []
     @State private var initialSignature = ""
     @State private var discarding = false
+    @State private var hasPlannedStart = false
+    @State private var plannedStart = Date.now.addingTimeInterval(3600)
+    @State private var wantsReminder = false
+    @State private var saving = false
+    @State private var savedSuccessfully = false
+    @State private var reminderNotice: String?
     private var valid: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !drafts.isEmpty &&
-        drafts.allSatisfy { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (1...480).contains($0.minutes) }
+        drafts.allSatisfy { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (1...480).contains($0.minutes) } &&
+        (!hasPlannedStart || !wantsReminder || roundedStart > .now)
     }
-    private var signature: String { title + "|" + notes + "|" + drafts.map { "\($0.id):\($0.name):\($0.minutes)" }.joined(separator: "|") }
+    private var roundedStart: Date {
+        Calendar.current.date(from: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: plannedStart)) ?? plannedStart
+    }
+    private var signature: String {
+        title + "|" + notes + "|\(hasPlannedStart)|\(wantsReminder)|\(Int(plannedStart.timeIntervalSince1970))|" + drafts.map { "\($0.id):\($0.name):\($0.minutes)" }.joined(separator: "|")
+    }
     private var dirty: Bool { loaded && signature != initialSignature }
     var body: some View {
         NavigationStack {
@@ -59,30 +72,56 @@ struct GoalEditorView: View {
                 } header: { Text("정차역 · \(drafts.count)개") } footer: {
                     Text(drafts.isEmpty ? "여정에는 역이 하나 이상 필요해요." : "각 역까지 필요한 전체 집중 시간입니다. 한 번에 끝내지 않아도 여러 번 나누어 집중할 수 있어요.")
                 }
+                Section {
+                    Toggle("시작 시각 정하기", isOn: $hasPlannedStart).accessibilityIdentifier("scheduleStart")
+                    if hasPlannedStart {
+                        DatePicker("목표 시작", selection: $plannedStart, displayedComponents: [.date, .hourAndMinute])
+                            .accessibilityIdentifier("plannedStartDate")
+                        Toggle("시작 알림 받기", isOn: $wantsReminder).accessibilityIdentifier("startReminder")
+                        if wantsReminder && roundedStart <= .now {
+                            Text("알림 시각은 지금 이후로 설정해 주세요.").font(.caption).foregroundStyle(.red)
+                        }
+                        if wantsReminder, let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                            Link("iPhone 알림 설정 열기", destination: url).font(.footnote)
+                        }
+                    }
+                } header: { Text("출발 약속 (선택)") } footer: {
+                    Text("목표의 시작 시각에 한 번 알려드립니다. 알림은 집중을 자동 시작하지 않으며, 다른 운행 중에도 새 타이머를 실행하지 않습니다.")
+                }
                 if let validation { Text(validation).foregroundStyle(.red) }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(goal == nil ? "새 여정" : "여정 편집")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("취소") { if dirty { discarding = true } else { dismiss() } } }
-                ToolbarItem(placement: .primaryAction) { Button("저장", action: commit).fontWeight(.semibold).disabled(!valid).accessibilityIdentifier("saveGoal") }
+                ToolbarItem(placement: .cancellationAction) { Button("취소") { if dirty { discarding = true } else { dismiss() } }.disabled(saving) }
+                ToolbarItem(placement: .primaryAction) { Button("저장", action: commit).fontWeight(.semibold).disabled(!valid || saving).accessibilityIdentifier("saveGoal") }
                 ToolbarItem(placement: .bottomBar) { EditButton().disabled(drafts.isEmpty) }
             }
-            .interactiveDismissDisabled(dirty)
+            .interactiveDismissDisabled(dirty || saving)
             .confirmationDialog("이 역과 집중 기록을 삭제할까요?", isPresented: Binding(get: { !pendingDeletion.isEmpty }, set: { if !$0 { pendingDeletion = [] } }), titleVisibility: .visible) {
                 Button("역과 기록 삭제", role: .destructive) { drafts.removeAll { pendingDeletion.contains($0.id) }; pendingDeletion = [] }
             } message: { Text("여정을 저장하면 이 역의 집중 기록도 영구 삭제됩니다. 다른 역의 기록은 유지됩니다.") }
             .confirmationDialog("변경 내용을 저장하지 않고 닫을까요?", isPresented: $discarding, titleVisibility: .visible) {
                 Button("변경 내용 버리기", role: .destructive) { dismiss() }
             }
-            .alert("저장하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
-                Button("확인") { coordinator.errorMessage = nil }
-            } message: { Text(coordinator.errorMessage ?? "") }
+            .alert(savedSuccessfully ? "목표는 저장했습니다" : "저장하지 못했습니다", isPresented: Binding(
+                get: { coordinator.errorMessage != nil || reminderNotice != nil },
+                set: { if !$0 { coordinator.errorMessage = nil; reminderNotice = nil } }
+            )) {
+                Button("확인") {
+                    coordinator.errorMessage = nil; reminderNotice = nil
+                    if savedSuccessfully { dismiss() }
+                }
+            } message: { Text(reminderNotice ?? coordinator.errorMessage ?? "") }
+            .onChange(of: hasPlannedStart) { _, enabled in if !enabled { wantsReminder = false } }
             .onAppear {
                 guard !loaded else { return }
                 title = goal?.title ?? ""; notes = goal?.notes ?? ""; showNotes = !notes.isEmpty
                 drafts = goal?.orderedStations.map { StationDraft(id: $0.id, name: $0.name, minutes: Int($0.targetSeconds / 60)) } ?? [StationDraft(name: "첫 번째 역")]
+                hasPlannedStart = goal?.plannedStartAt != nil
+                plannedStart = goal?.plannedStartAt ?? Date.now.addingTimeInterval(3600)
+                wantsReminder = goal?.startReminderEnabled ?? false
                 loaded = true; initialSignature = signature
             }
         }
@@ -98,11 +137,15 @@ struct GoalEditorView: View {
         guard coordinator.active?.station?.goal?.id != goal?.id || goal == nil else {
             validation = "집중을 종료한 뒤 여정을 편집해 주세요."; return
         }
+        saving = true
         if coordinator.save({
             let model = goal ?? Goal(title: title, sortOrder: nextOrder)
             if goal == nil { context.insert(model) }
             model.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
             model.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            model.plannedStartAt = hasPlannedStart ? roundedStart : nil
+            model.startReminderEnabled = hasPlannedStart && wantsReminder
+            model.reminderState = model.startReminderEnabled ? .pending : .off
             let existing = model.stations
             for station in existing where !drafts.contains(where: { $0.id == station.id }) { context.delete(station) }
             var result: [Station] = []
@@ -116,6 +159,15 @@ struct GoalEditorView: View {
             }
             model.stations = result
             model.reconcile()
-        }) { coordinator.publish(); dismiss() }
+        }) {
+            savedSuccessfully = true
+            coordinator.publish()
+            Task { @MainActor in
+                let notice = await coordinator.synchronizeReminders(requestPermission: hasPlannedStart && wantsReminder)
+                saving = false
+                if hasPlannedStart && wantsReminder, let notice { reminderNotice = notice }
+                else { dismiss() }
+            }
+        } else { saving = false }
     }
 }
