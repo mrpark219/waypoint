@@ -258,4 +258,30 @@ struct WaypointTests {
         #expect(session.elapsed() == 120)
         #expect(session.endedAt == base.addingTimeInterval(120))
     }
+    @Test func liveProgressRetainsSessionMeaningAcrossPauseAndFinalStates() throws {
+        let store = try container(); let context = store.mainContext
+        let (_, first, _) = journey(context)
+        first.targetSeconds = 600
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 120, at: base))
+        let session = try #require(coordinator.active)
+        let running = coordinator.content(for: session, at: base.addingTimeInterval(60))
+        coordinator.pause(at: base.addingTimeInterval(60))
+        let paused = coordinator.content(for: session, at: base.addingTimeInterval(200))
+        #expect(running.savedSessionProgress == 0.5)
+        #expect(paused.savedSessionProgress == 0.5)
+        #expect(paused.progress == 0.1)
+        #expect(paused.phase(stale: true) == .paused)
+        coordinator.finish(cancelled: true, at: base.addingTimeInterval(210))
+        #expect(coordinator.content(for: session).phase(stale: false) == .cancelled)
+    }
+    @Test func oldLivePayloadRemainsDecodable() throws {
+        let state = FocusAttributes.ContentState(goal: "목표", segment: "출발 → 도착", station: "도착", remainingSeconds: 60,
+            timerStart: base, timerEnd: base.addingTimeInterval(120), paused: false, finished: false, progress: 0.1)
+        let payload = try JSONEncoder().encode(state)
+        let decoded = try JSONDecoder().decode(FocusAttributes.ContentState.self, from: payload)
+        #expect(decoded.sessionProgress == nil)
+        #expect(decoded.savedSessionProgress == 0.5)
+        #expect(decoded.phase(stale: true) == .expired)
+    }
 }

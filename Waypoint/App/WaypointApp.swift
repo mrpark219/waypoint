@@ -20,7 +20,15 @@ struct WaypointApp: App {
     var body: some Scene {
         WindowGroup {
             if let container {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-live-layout-preview") {
+                    LiveActivityPreviewGallery()
+                } else {
+                    AppRootView(context: container.mainContext).modelContainer(container)
+                }
+                #else
                 AppRootView(context: container.mainContext).modelContainer(container)
+                #endif
             } else {
                 ContentUnavailableView("저장소를 열지 못했습니다", systemImage: "externaldrive.badge.exclamationmark",
                                        description: Text("기존 데이터는 삭제하지 않았습니다. 앱을 다시 실행해 주세요.\n\(startupError ?? "")"))
@@ -33,7 +41,7 @@ struct AppRootView: View {
     @State private var coordinator: FocusCoordinator
     @Environment(\.scenePhase) private var phase
     @State private var showTimer = false
-    init(context: ModelContext) { _coordinator = State(initialValue: FocusCoordinator(context: context, externalIntegration: !ProcessInfo.processInfo.arguments.contains("-ui-testing"))) }
+    init(context: ModelContext) { _coordinator = State(initialValue: FocusCoordinator(context: context, externalIntegration: !ProcessInfo.processInfo.arguments.contains("-ui-testing") || ProcessInfo.processInfo.arguments.contains("-live-activity-testing"))) }
     var body: some View {
         GoalListView().environment(coordinator)
             .tint(.blue)

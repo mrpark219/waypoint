@@ -1,9 +1,12 @@
 import SwiftUI
+import UIKit
 
 struct FocusTimerView: View {
     @Environment(FocusCoordinator.self) private var coordinator
     @Environment(\.dismiss) private var dismiss
     @State private var ending = false
+    @AppStorage("keepFocusScreenAwake") private var keepScreenAwake = true
+    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize = 64.0
 
     var body: some View {
@@ -31,8 +34,13 @@ struct FocusTimerView: View {
                                 .accessibilityValue("\(Int(progress * 100))퍼센트")
                         }
                         FocusSegmentView(progress: state.progress, paused: session.state == .paused)
-                        Text(session.state == .paused ? "화면을 닫아도 정차 상태가 유지됩니다." : "화면을 닫거나 잠가도 집중은 계속됩니다.")
+                        Text(session.state == .paused ? "준비되면 다시 출발하세요." : "이제 할 일에만 집중하세요. 기차는 계속 나아갑니다.")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        #if DEBUG
+                        if ProcessInfo.processInfo.arguments.contains("-live-activity-testing") {
+                            Text("Live Activities: \(coordinator.liveActivityCount)").font(.caption2).accessibilityIdentifier("liveActivityCount")
+                        }
+                        #endif
                         if let message = coordinator.activityMessage {
                             Text(message).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }
@@ -87,15 +95,32 @@ struct FocusTimerView: View {
         }
         .navigationTitle("집중 운행").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(coordinator.active == nil ? "닫기" : coordinator.active?.state == .paused ? "닫기 · 정차 유지" : "닫기 · 집중 계속") { dismiss() }
+            if coordinator.active == nil {
+                ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Toggle("화면 켜두기", isOn: $keepScreenAwake)
+                    } label: {
+                        Image(systemName: keepScreenAwake ? "sun.max.fill" : "moon")
+                    }.accessibilityLabel("집중 화면 설정")
+                }
             }
         }
+        .onAppear(perform: updateScreenAwake)
+        .onChange(of: keepScreenAwake) { _, _ in updateScreenAwake() }
+        .onChange(of: scenePhase) { _, _ in updateScreenAwake() }
+        .onChange(of: coordinator.active?.id) { _, _ in updateScreenAwake() }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .confirmationDialog("집중을 종료할까요?", isPresented: $ending, titleVisibility: .visible) {
             Button("현재까지 기록하고 종료") { coordinator.finish() }
             Button("기록 없이 취소", role: .destructive) { coordinator.finish(cancelled: true) }
         }
     }
+    private func updateScreenAwake() {
+        UIApplication.shared.isIdleTimerDisabled = keepScreenAwake && coordinator.active != nil && scenePhase == .active
+    }
+
 }
 
 /// A quiet, bounded illustration of this session rather than the entire journey.

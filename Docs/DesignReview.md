@@ -40,3 +40,31 @@
 - 결과: `/private/tmp/WaypointUXTests.xcresult`, 화면: `/private/tmp/WaypointUXScreenshots/`.
 - 기본 App Groups/실기기 서명 제약은 기존과 같습니다. 사용자의 저장 데이터 대신 메모리 저장소로 UI를 검증했습니다.
 - Debug 및 최종 Release Simulator 빌드 성공. Release 로그: `/private/tmp/WaypointUXRelease.log`.
+
+## 후속 피드백: 집중 화면 유지와 실시간 현황
+
+사용자 선택에 따라 운행 중 ‘닫기’를 없앴습니다. 집중 화면을 계속 보면서 사용할 수 있도록 화면 켜두기를 기본 제공하고, 우측 설정 메뉴에서 끌 수 있게 했습니다. 종료/취소/완료 안내는 유지합니다.
+
+Live Activity/Dynamic Island 후속 리뷰에서는 다음을 변경했습니다.
+
+- 같은 진행 막대가 운행 중에는 세션 진척, 정차 중에는 역 진척으로 바뀌던 오류를 수정했습니다. ‘이번 집중’의 진행률로 통일합니다.
+- Compact/Minimal은 상태 심볼과 짧은 시간 표시만 사용합니다. Expanded는 역·목표·이번 집중 진행률을 분리합니다.
+- 정차·예정시간 경과·완료·기록 후 중도 종료·취소를 구분합니다. 만료 상태에서 아직 저장하지 않은 기록을 저장 완료로 표시하지 않습니다.
+- 잠금 화면의 긴 역 이름은 타이머와 겹치지 않도록 영역을 나눴고, StandBy에서는 큰 타이머를 우선합니다.
+- 구 버전 ActivityKit 페이로드도 읽을 수 있도록 새 상태 필드는 optional로 추가했습니다.
+- 같은 SwiftUI 뷰를 사용하는 테스트 전용 갤러리로 7개 상태를 확인합니다. 이 갤러리는 OS Dynamic Island/잠금 화면을 직접 검증한 것과 구분합니다.
+
+설계 참고: [Apple Live Activities HIG](https://developer.apple.com/design/human-interface-guidelines/live-activities).
+
+자유 집중·플랜·여러 태그·일/주/월 통계 방향은 [기능 정리](ProductDirection.md), 아이콘 생성 방식과 프롬프트는 [아이콘 명세](AppIconPrompt.md)에 있습니다.
+
+### 후속 변경의 검증 결과
+
+- Debug 및 Release Simulator 빌드 성공. 아이콘은 불투명 RGB 1024×1024로 검증했습니다.
+- 단위 테스트 21개 및 UI 테스트 4개 통과: `/private/tmp/WaypointLiveTests-retry.xcresult`.
+- UI 테스트는 집중 흐름, 최대 글씨, 공용 실시간 현황 뷰의 7개 상태, 실제 ActivityKit 시작/종료를 포함합니다.
+- 실제 시스템의 시작·종료 API와 외부 확장 렌더링 요청 성공은 확인했지만, **Dynamic Island 시스템 스크린샷은 검은 영역으로만 캡처되어 실제 콘텐츠 표시 검증은 완료되지 않았습니다.** UI 테스트 통과를 시각 검증 성공으로 간주하지 않습니다.
+- 공용 뷰를 사용하는 갤러리에서는 Compact/Minimal/Expanded·잠금 화면·StandBy 레이아웃과 긴 타이머를 확인했습니다. OS 잠금 화면·StandBy 실제 표시를 직접 확인한 결과와 구분합니다.
+- 위젯 확장의 로그에는 Activity 렌더링 Batch success가 기록되었으며, 캡처 누락인지 실제 화면 렌더링 문제인지 원인은 확정하지 못했습니다. 실기기 또는 Device Hub에서 재현 및 콘텐츠 표시를 추가 확인해야 합니다.
+- 실제 캡처: `/private/tmp/WaypointLiveScreens-final/BC5FCE36-6F66-4BC5-8E20-ADD7BD76BEB5.png`. 위젯 로그: `/private/tmp/WaypointLiveSystem.log`.
+- 첫 시스템 테스트의 종료 메뉴 조작 실패는 화면 전환 대기 후 재시도로 해결했고, 이후 테스트 시작 지연은 검증용 프로세스 종료 및 순차 실행으로 회복했습니다. 사용자 iPhone 18 Pro의 앱 데이터와 실행 상태는 변경하지 않았습니다.

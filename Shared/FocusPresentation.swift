@@ -12,6 +12,10 @@ struct FocusAttributes: ActivityAttributes, Sendable {
         var paused: Bool
         var finished: Bool
         var progress: Double
+        // Optional additions keep existing ActivityKit payloads decodable after an app update.
+        var sessionProgress: Double? = nil
+        var sessionStatus: String? = nil
+        var focusedSeconds: Double? = nil
     }
     var sessionID: UUID
 }

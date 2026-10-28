@@ -87,67 +87,36 @@ struct SnapshotWidgetView: View {
     }
 }
 
-struct LiveCountdown: View {
-    let state: FocusAttributes.ContentState
-    var body: some View {
-        if state.finished { Text("운행 종료") }
-        else if state.paused { Text(FocusFormat.clock(state.remainingSeconds)) }
-        else { Text(timerInterval: state.timerStart...max(state.timerStart, state.timerEnd), countsDown: true) }
-    }
-}
-struct LiveJourneyView: View {
-    let state: FocusAttributes.ContentState
-    var stale = false
-    @Environment(\.isActivityFullscreen) private var fullscreen
-    var body: some View {
-        VStack(alignment: .leading, spacing: fullscreen ? 18 : 8) {
-            HStack {
-                Label("Waypoint", systemImage: "tram.fill").foregroundStyle(.blue)
-                Spacer()
-                Text(state.finished ? "종료" : stale ? "집중 시간 종료" : state.paused ? "정차 중" : "집중 운행").foregroundStyle(.secondary)
-            }.font(fullscreen ? .title3 : .caption)
-            Text(state.goal).font(fullscreen ? .title.bold() : .headline).lineLimit(2)
-            Text(state.segment).font(.subheadline).foregroundStyle(.secondary)
-            LiveCountdown(state: state).font(fullscreen ? .system(size: 64, weight: .light, design: .rounded) : .largeTitle).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
-            if state.paused || state.finished { ProgressView(value: state.progress).tint(.blue) }
-            else { ProgressView(timerInterval: state.timerStart...max(state.timerStart, state.timerEnd), countsDown: false).tint(.blue) }
-            Text("다음 도착역 · \(state.station)").font(.caption).foregroundStyle(.secondary)
-        }.padding(fullscreen ? 28 : 16)
-    }
-}
 struct FocusLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusAttributes.self) { context in
             LiveJourneyView(state: context.state, stale: context.isStale)
-                .activityBackgroundTint(Color(.systemBackground))
-                .activitySystemActionForegroundColor(.blue)
+                .activityBackgroundTint(Color(red: 0.035, green: 0.09, blue: 0.18))
+                .activitySystemActionForegroundColor(.cyan)
                 .widgetURL(URL(string: "waypoint://focus/\(context.attributes.sessionID.uuidString)"))
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { Label("Waypoint", systemImage: "tram.fill").font(.caption).foregroundStyle(.blue) }
-                DynamicIslandExpandedRegion(.trailing) { Text(context.state.finished ? "종료" : context.isStale ? "시간 종료" : context.state.paused ? "정차 중" : "집중 운행").font(.caption) }
-                DynamicIslandExpandedRegion(.center) { Text(context.state.goal).font(.headline).lineLimit(1) }
+                DynamicIslandExpandedRegion(.leading) {
+                    LiveStatusLabel(state: context.state, stale: context.isStale).font(.caption.weight(.semibold))
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    LiveCountdown(state: context.state, stale: context.isStale, compact: true)
+                        .font(.title3.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 8) {
-                        Text(context.state.segment).font(.caption)
-                        LiveCountdown(state: context.state).font(.title.monospacedDigit())
-                        HStack {
-                            Image(systemName: "tram.fill")
-                            if context.state.paused || context.state.finished { ProgressView(value: context.state.progress) }
-                            else { ProgressView(timerInterval: context.state.timerStart...max(context.state.timerStart, context.state.timerEnd), countsDown: false) }
-                            Text(context.state.station).font(.caption).lineLimit(1)
-                        }.tint(.blue)
-                    }
+                    LiveExpandedDetails(state: context.state, stale: context.isStale)
                 }
             } compactLeading: {
-                Image(systemName: context.state.paused ? "pause.fill" : "tram.fill").foregroundStyle(.blue)
+                LiveStatusSymbol(state: context.state, stale: context.isStale)
             } compactTrailing: {
-                LiveCountdown(state: context.state).font(.caption.monospacedDigit()).frame(maxWidth: 70)
+                LiveCountdown(state: context.state, stale: context.isStale, compact: true)
+                    .font(.caption2.weight(.semibold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.7).frame(width: 52)
             } minimal: {
-                Image(systemName: context.state.paused ? "pause.fill" : "tram.fill").foregroundStyle(.blue)
+                LiveStatusSymbol(state: context.state, stale: context.isStale)
             }
             .widgetURL(URL(string: "waypoint://focus/\(context.attributes.sessionID.uuidString)"))
-            .keylineTint(.blue)
+            .keylineTint(.cyan)
         }
     }
 }

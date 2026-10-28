@@ -31,6 +31,7 @@ final class WaypointUITests: XCTestCase {
         app.buttons["startFocus"].tap()
         XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["pauseFocus"].isHittable)
+        XCTAssertFalse(app.buttons["닫기 · 집중 계속"].exists)
         app.buttons["pauseFocus"].tap()
         XCTAssertTrue(app.buttons["resumeFocus"].waitForExistence(timeout: 5))
         capture("집중 타이머", app: app)
@@ -55,5 +56,51 @@ final class WaypointUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pauseFocus"].isHittable)
         XCTAssertTrue(app.buttons["finishFocus"].isHittable)
         capture("최대 글씨 집중 화면", app: app)
+    }
+    @MainActor func testLiveActivityLayouts() throws {
+        let app = XCUIApplication()
+        for state in ["running", "paused", "expired", "completed", "stopped", "cancelled", "long"] {
+            app.launchArguments = ["-ui-testing", "-live-layout-preview", "-live-preview-state", state]
+            app.launch()
+            XCTAssertTrue(app.scrollViews["livePreviewGallery"].waitForExistence(timeout: 5))
+            capture("실시간 현황_\(state)", app: app)
+            app.terminate()
+        }
+    }
+    @MainActor func testLiveActivityOnSystem() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-live-activity-testing"]
+        app.launch()
+        app.buttons["createGoal"].tap()
+        let title = app.textFields["goalTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5)); title.tap(); title.typeText("Waypoint focus")
+        app.buttons["saveGoal"].tap()
+        let prepare = app.buttons["prepareFocus"].firstMatch
+        XCTAssertTrue(prepare.waitForExistence(timeout: 5)); prepare.tap()
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
+        let count = app.staticTexts["liveActivityCount"]
+        let ready = NSPredicate(format: "label == %@", "Live Activities: 1")
+        let success = XCTNSPredicateExpectation(predicate: ready, object: count)
+        if XCTWaiter.wait(for: [success], timeout: 10) != .completed {
+            capture("실시간 현황 시스템 시작 불가", app: app)
+            throw XCTSkip("이 Simulator에서 ActivityKit 시작을 확인하지 못했습니다. 첨부 화면의 안내를 확인하세요.")
+        }
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertTrue(springboard.wait(for: .runningForeground, timeout: 5))
+        XCTAssertTrue(springboard.icons["Waypoint"].firstMatch.waitForExistence(timeout: 5))
+        // Querying SpringBoard after its home icon becomes hittable waits out the transition.
+        let homeReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: springboard.icons["Waypoint"].firstMatch)
+        XCTAssertEqual(XCTWaiter.wait(for: [homeReady], timeout: 5), .completed)
+        let system = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        system.name = "실제 Dynamic Island Compact"; system.lifetime = .keepAlways; add(system)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        XCTAssertTrue(app.buttons["finishFocus"].waitForExistence(timeout: 5))
+        app.buttons["finishFocus"].tap()
+        let end = app.buttons["현재까지 기록하고 종료"]
+        if !end.waitForExistence(timeout: 3) { app.buttons["finishFocus"].tap() }
+        XCTAssertTrue(end.waitForExistence(timeout: 5)); end.tap()
     }
 }

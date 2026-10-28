@@ -13,6 +13,7 @@ import WidgetKit
     var lastOutcome = "진행 중인 집중이 없습니다. 여정에서 새 운행을 시작하세요."
     var errorMessage: String?
     var activityMessage: String?
+    var liveActivityCount = 0
     private var activityTask: Task<Void, Never>?
 
     init(context: ModelContext, externalIntegration: Bool = true) { self.context = context; self.externalIntegration = externalIntegration }
@@ -126,7 +127,9 @@ import WidgetKit
                      station: station?.name ?? "도착역", remainingSeconds: remaining,
                      timerStart: date.addingTimeInterval(-session.elapsed(at: date)), timerEnd: date.addingTimeInterval(remaining),
                      paused: session.state == .paused, finished: !session.state.isActive,
-                     progress: station.map { min(1, $0.focusedSeconds(at: date) / $0.targetSeconds) } ?? 0)
+                     progress: station.map { min(1, $0.focusedSeconds(at: date) / $0.targetSeconds) } ?? 0,
+                     sessionProgress: min(1, session.elapsed(at: date) / session.plannedSeconds),
+                     sessionStatus: session.state.rawValue, focusedSeconds: session.elapsed(at: date))
     }
     func snapshot(at date: Date = .now) throws -> WidgetSnapshot {
         let goals = try context.fetch(FetchDescriptor<Goal>(sortBy: [SortDescriptor(\.sortOrder), SortDescriptor(\.createdAt)]))
@@ -154,6 +157,7 @@ import WidgetKit
         activityTask = Task { @MainActor in
             await previous?.value
             self.activityMessage = await ActivityDriver.synchronize(sessionID: sessionID, state: state, finalID: finalID, finalState: finalState)
+            self.liveActivityCount = Activity<FocusAttributes>.activities.count
         }
     }
 }
