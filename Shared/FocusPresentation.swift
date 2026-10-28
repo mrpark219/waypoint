@@ -28,7 +28,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var focusedSeconds: Double
     var todaySeconds: Double
     var generatedAt: Date
-    static var empty: Self { .init(goal: "아직 여정이 없습니다", station: "목표를 만들어 출발하세요", segment: "Stay on Track.", progress: 0, focusedSeconds: 0, todaySeconds: 0, generatedAt: .now) }
+    static var empty: Self { .init(goal: "기록 없음", station: "자유 집중", segment: "", progress: 0, focusedSeconds: 0, todaySeconds: 0, generatedAt: .now) }
 }
 
 enum SnapshotStore {

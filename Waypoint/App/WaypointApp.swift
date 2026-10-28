@@ -23,7 +23,11 @@ struct WaypointApp: App {
         WindowGroup {
             if let container {
                 #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("-launch-animation-review") {
+                if ProcessInfo.processInfo.arguments.contains("-surface-export") {
+                    SystemSurfaceExport()
+                } else if ProcessInfo.processInfo.arguments.contains("-system-surface-review") {
+                    SystemSurfaceReview()
+                } else if ProcessInfo.processInfo.arguments.contains("-launch-animation-review") {
                     LaunchAnimationReview()
                 } else if ProcessInfo.processInfo.arguments.contains("-launch-screen-preview") {
                     LaunchScreenPreview().ignoresSafeArea()
@@ -34,6 +38,7 @@ struct WaypointApp: App {
                     LiveActivityPreviewGallery()
                 } else {
                     AppRootView(context: container.mainContext).modelContainer(container)
+                        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-dark-mode-review") ? .dark : nil)
                 }
                 #else
                 AppRootView(context: container.mainContext).modelContainer(container)
@@ -71,7 +76,7 @@ struct AppRootView: View {
                         .zIndex(1)
                 }
             }
-            .tint(.blue)
+            .tint(.accentColor)
             .task {
                 coordinator.recover()
                 if coordinator.active != nil || motionDisabled { dismissLaunch(animated: false) }

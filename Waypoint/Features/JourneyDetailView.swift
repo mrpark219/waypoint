@@ -26,14 +26,15 @@ struct JourneyDetailView: View {
                     }
                 }
                 if !goal.notes.isEmpty {
-                    JourneyCard { VStack(alignment: .leading, spacing: 8) { Text("이 여정의 이유").font(.headline); KoreanText(goal.notes, color: .secondaryLabel) } }
+                    JourneyCard { VStack(alignment: .leading, spacing: 8) { Text("메모").font(.headline); KoreanText(goal.notes, color: .secondaryLabel) } }
                 }
                 history
             }.padding(20)
         }
         .background(Color(.systemGroupedBackground))
+        .toolbar(.visible, for: .navigationBar)
         .navigationTitle(goal.title).navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button("여정 편집", systemImage: "pencil") { editing = true }.disabled(coordinator.active?.station?.goal?.id == goal.id) }
+        .toolbar { Button("편집", systemImage: "pencil") { editing = true }.disabled(coordinator.active?.station?.goal?.id == goal.id) }
         .safeAreaInset(edge: .bottom) { bottomAction }
         .sheet(isPresented: $editing) { GoalEditorView(goal: goal) }
         .sheet(isPresented: $preparing, onDismiss: showPreparedTimer) { FocusPreparationView(goal: goal, onStarted: { startAfterPreparation = true }) }
@@ -47,12 +48,12 @@ struct JourneyDetailView: View {
     }
     private var overview: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label(goal.isComplete ? "목적지 도착" : "나의 여정", systemImage: goal.isComplete ? "checkmark.seal.fill" : "ticket.fill")
+            Label(goal.isComplete ? "완료" : "진행", systemImage: goal.isComplete ? "checkmark.seal.fill" : "ticket.fill")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
-            KoreanText(goal.isComplete ? "이번 목표에 도착했어요.\n다음 여정도 함께해요." : goal.boardingStation?.name ?? goal.title, style: .largeTitle, weight: .bold)
+            KoreanText(goal.title, style: .title2, weight: .bold)
             if let station = goal.boardingStation {
                 KoreanText("\(goal.origin(for: station)) → \(station.name)", style: .headline, color: .secondaryLabel)
-                KoreanText("이 역까지 \(FocusFormat.duration(station.remaining(at: coordinator.now))) 남았어요", style: .subheadline, color: .secondaryLabel)
+                KoreanText("남은 시간 \(FocusFormat.duration(station.remaining(at: coordinator.now)))", style: .subheadline, color: .secondaryLabel)
             }
             GoalStartLabel(goal: goal)
             ProgressView(value: goal.progress(at: coordinator.now))
@@ -76,7 +77,6 @@ struct JourneyDetailView: View {
                 KoreanText(station.name, style: .headline)
                 Text("\(FocusFormat.duration(station.focusedSeconds(at: coordinator.now))) / \(FocusFormat.duration(station.targetSeconds))")
                     .font(.subheadline).foregroundStyle(.secondary)
-                if current { Text(station.state == .waiting ? "출발을 기다리고 있어요" : "이어서 집중할 수 있어요").font(.caption).foregroundStyle(.blue) }
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 8) {
@@ -101,7 +101,7 @@ struct JourneyDetailView: View {
             JourneyPrimaryButton(title: "집중으로 돌아가기", symbol: "timer") { timer = true }
                 .padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
         } else if goal.boardingStation != nil {
-            JourneyPrimaryButton(title: "집중 준비", symbol: "play.fill") { preparing = true }
+            JourneyPrimaryButton(title: "집중", symbol: "play.fill") { preparing = true }
                 .accessibilityIdentifier("prepareFocus").padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
         }
     }
@@ -109,7 +109,7 @@ struct JourneyDetailView: View {
         let sessions = goal.stations.flatMap(\.sessions).sorted { $0.startedAt > $1.startedAt }
         if !sessions.isEmpty {
             JourneyCard {
-                DisclosureGroup("지나온 집중 \(sessions.count)회", isExpanded: $showHistory) {
+                DisclosureGroup("기록 \(sessions.count)개", isExpanded: $showHistory) {
                     VStack(spacing: 16) {
                         ForEach(sessions) { session in
                             HStack {

@@ -106,7 +106,7 @@ struct FocusSpan: Codable {
     var isExtraFocus: Bool = false
     var stateRaw: String = SessionState.running.rawValue
 
-    init(station: Station, duration: TimeInterval, at date: Date = .now) {
+    init(station: Station? = nil, duration: TimeInterval, at date: Date = .now) {
         self.station = station
         self.plannedSeconds = min(8 * 3600, max(60, duration))
         self.startedAt = date

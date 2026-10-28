@@ -10,7 +10,7 @@ import WidgetKit
     var active: FocusSession?
     var lastSession: FocusSession?
     var now: Date = .now
-    var lastOutcome = "진행 중인 집중이 없습니다. 여정에서 새 운행을 시작하세요."
+    var lastOutcome = ""
     var errorMessage: String?
     var activityMessage: String?
     var liveActivityCount = 0
@@ -60,24 +60,37 @@ import WidgetKit
             goal.reconcile()
         }) { publish() }
     }
+    private func canStart() -> Bool {
+        guard active == nil else { errorMessage = "현재 집중을 종료한 후 시작할 수 있습니다."; return false }
+        do {
+            guard try !context.fetch(FetchDescriptor<FocusSession>()).contains(where: { $0.state.isActive }) else {
+                errorMessage = "진행 중인 집중이 있습니다."; return false
+            }
+            return true
+        } catch { errorMessage = "기록을 확인하지 못했습니다. \(error.localizedDescription)"; return false }
+    }
+    @discardableResult
+    func startFree(duration: TimeInterval, at date: Date = .now) -> Bool {
+        guard duration.isFinite, (60...28800).contains(duration) else {
+            errorMessage = "집중 시간은 1~480분입니다."; return false
+        }
+        guard canStart() else { return false }
+        let session = FocusSession(duration: duration, at: date)
+        guard save({ context.insert(session) }) else { return false }
+        GoalNavigation.shared.focusNotice = nil
+        now = date; active = session; lastSession = nil; publish(at: date)
+        return true
+    }
     /// The explicit boarding action departs and starts a session in one save.
     @discardableResult
     func board(station: Station, duration: TimeInterval, revisiting: Bool = false, at date: Date = .now) -> Bool {
-        guard active == nil else {
-            errorMessage = "진행 중인 집중을 기록하고 종료한 뒤 다른 일을 시작해 주세요. 일시정지 중에도 한 번에 하나의 일만 진행합니다."
-            return false
-        }
+        guard canStart() else { return false }
         guard let goal = station.goal, duration.isFinite, (60...28800).contains(duration) else { return false }
         let reached = station.state == .arrived || station.state == .completed
         guard revisiting ? reached : (station.state == .waiting || station.state == .traveling) else { return false }
         let ordered = goal.orderedStations
         guard let index = ordered.firstIndex(where: { $0.id == station.id }),
               ordered.prefix(index).allSatisfy({ $0.state == .arrived || $0.state == .completed }) else { return false }
-        do {
-            if try context.fetch(FetchDescriptor<FocusSession>()).contains(where: { $0.state.isActive }) {
-                errorMessage = "이미 진행 중인 집중이 있습니다. 현재 운행으로 돌아가 주세요."; return false
-            }
-        } catch { errorMessage = "집중 기록을 확인하지 못했습니다: \(error.localizedDescription)"; return false }
         let session = FocusSession(station: station, duration: duration, at: date)
         session.isExtraFocus = revisiting
         guard save({
@@ -122,7 +135,7 @@ import WidgetKit
             if station.remaining() > 0 { station.state = .waiting }
             station.goal?.reconcile()
         }) {
-            if lastSession?.station?.id == station.id { lastOutcome = "이 역의 목표 시간을 \(minutes)분 늘렸어요. 쌓인 기록은 그대로 두고 이어서 집중할 수 있습니다." }
+            if lastSession?.station?.id == station.id { lastOutcome = "목표 +\(minutes)분" }
             publish(); return true
         }
         return false
@@ -150,14 +163,15 @@ import WidgetKit
     private func recordOutcome(_ session: FocusSession) {
         let cancelled = session.state == .cancelled
         lastSession = session
-        if cancelled { lastOutcome = "이번 집중은 취소했습니다. 이전에 쌓은 기록은 그대로 남아 있어요." }
-        else if session.isExtraFocus { lastOutcome = "이 역에서 집중을 한 번 더 쌓았어요. 이전 기록과 다음 역의 진행은 그대로 유지됩니다." }
-        else if session.station?.goal?.isComplete == true { lastOutcome = "이 목표의 모든 역에 도착했어요. 지나온 집중을 간직하고, 다음 목표도 함께 이어가요." }
-        else if session.station?.state == .arrived { lastOutcome = "이번 역에 도착했어요. 잠시 쉬고, 준비되면 다음 역으로 직접 출발하세요." }
-        else { lastOutcome = "목적지에 한 걸음 더 가까워졌어요. 다음 집중도 이 역에서 이어갑니다." }
+        if cancelled { lastOutcome = "취소됨" }
+        else if session.station == nil { lastOutcome = "저장됨" }
+        else if session.isExtraFocus { lastOutcome = "추가 집중 저장됨" }
+        else if session.station?.goal?.isComplete == true { lastOutcome = "목표 완료" }
+        else if session.station?.state == .arrived { lastOutcome = "역 도착" }
+        else { lastOutcome = "저장됨" }
     }
     func tick(at date: Date = .now) {
-        if active != nil { now = date }
+        now = date
         if let active, active.state == .running, active.remaining(at: date) <= 0 { finish(at: date) }
     }
     func content(for session: FocusSession, at date: Date = .now) -> FocusAttributes.ContentState {
@@ -166,11 +180,11 @@ import WidgetKit
         let index = ordered.firstIndex { $0.id == station?.id } ?? 0
         let origin = index > 0 ? ordered[index - 1].name : "출발지"
         let remaining = session.remaining(at: date)
-        return .init(goal: station?.goal?.title ?? "Waypoint", segment: "\(origin) → \(station?.name ?? "도착역")",
-                     station: station?.name ?? "도착역", remainingSeconds: remaining,
+        return .init(goal: station?.goal?.title ?? "자유 집중", segment: station.map { "\(origin) → \($0.name)" } ?? "\(Int(session.plannedSeconds / 60))분",
+                     station: station?.name ?? "자유 집중", remainingSeconds: remaining,
                      timerStart: date.addingTimeInterval(-session.elapsed(at: date)), timerEnd: date.addingTimeInterval(remaining),
                      paused: session.state == .paused, finished: !session.state.isActive,
-                     progress: station.map { min(1, $0.focusedSeconds(at: date) / $0.targetSeconds) } ?? 0,
+                     progress: station.map { min(1, $0.focusedSeconds(at: date) / $0.targetSeconds) } ?? min(1, session.elapsed(at: date) / session.plannedSeconds),
                      sessionProgress: min(1, session.elapsed(at: date) / session.plannedSeconds),
                      sessionStatus: session.state.rawValue, focusedSeconds: session.elapsed(at: date))
     }
@@ -178,7 +192,15 @@ import WidgetKit
         let goals = try context.fetch(FetchDescriptor<Goal>(sortBy: [SortDescriptor(\.sortOrder), SortDescriptor(\.createdAt)]))
         let sessions = try context.fetch(FetchDescriptor<FocusSession>())
         let today = sessions.reduce(0) { $0 + $1.focusedSeconds(on: date, at: date) }
+        if let session = active, session.station == nil {
+            return .init(goal: "자유 집중", station: "\(Int(session.plannedSeconds / 60))분", segment: session.state == .paused ? "일시정지" : "집중 중",
+                         progress: session.elapsed(at: date) / session.plannedSeconds, focusedSeconds: session.elapsed(at: date), todaySeconds: today, generatedAt: date)
+        }
         guard let goal = active?.station?.goal ?? goals.first(where: { !$0.isComplete }) ?? goals.first else {
+            if let session = sessions.filter({ $0.station == nil && !$0.state.isActive && $0.state != .cancelled }).max(by: { $0.startedAt < $1.startedAt }) {
+                return .init(goal: "자유 집중", station: "\(Int(session.plannedSeconds / 60))분", segment: "저장됨", progress: session.elapsed() / session.plannedSeconds,
+                             focusedSeconds: session.elapsed(), todaySeconds: today, generatedAt: date)
+            }
             var value = WidgetSnapshot.empty; value.todaySeconds = today; value.generatedAt = date; return value
         }
         let station = goal.currentStation

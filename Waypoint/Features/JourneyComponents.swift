@@ -23,7 +23,7 @@ struct JourneyPrimaryButton: View {
             Label { Text(displayTitle).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: symbol) }
                 .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
                 .accessibilityLabel(title)
-        }.buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.roundedRectangle(radius: 18))
+        }.buttonStyle(.borderedProminent).foregroundStyle(Color(.systemBackground)).controlSize(.large).buttonBorderShape(.roundedRectangle(radius: 18))
     }
 }
 
@@ -60,8 +60,8 @@ struct FocusDurationPicker: View {
     private func preset(_ value: Int, title: String? = nil) -> some View {
         Button { minutes = min(480, max(1, value)) } label: {
             Text(title ?? "\(value)분").font(.subheadline.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 12)
-                .background(minutes == value ? Color.blue : Color.blue.opacity(0.08), in: Capsule())
-                .foregroundStyle(minutes == value ? Color.white : Color.blue)
+                .background(minutes == value ? Color.accentColor : Color.accentColor.opacity(0.08), in: Capsule())
+                .foregroundStyle(minutes == value ? Color.white : Color.accentColor)
         }.buttonStyle(.plain).accessibilityAddTraits(minutes == value ? .isSelected : [])
     }
 }
@@ -89,39 +89,33 @@ struct FocusPreparationView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    KoreanText("방향과 시간을 정하고,\n선로에 맡겨 보세요.", style: .largeTitle, weight: .bold)
-                    KoreanText("출발한 뒤에는 지금의 할 일에만 집중하세요.", color: .secondaryLabel)
                     if let station = selectedStation {
                         JourneyCard {
                             VStack(alignment: .leading, spacing: 16) {
-                                HStack { Label("집중 승차권", systemImage: "ticket.fill").foregroundStyle(.blue); Spacer(); Text("WAYPOINT").font(.caption.weight(.semibold)).tracking(2) }
+                                Label("목표", systemImage: "point.topleft.down.to.point.bottomright.curvepath").font(.caption).foregroundStyle(.secondary)
                                 KoreanText(goal.title, style: .title2, weight: .bold)
                                 Divider()
                                 KoreanText("\(goal.origin(for: station)) → \(station.name)", style: .headline)
-                                Text(revisiting ? "이 역에서 기록을 더 쌓는 운행" : "역 도착까지 \(FocusFormat.clock(station.remaining()))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(revisiting ? "추가 집중" : "남은 시간 \(FocusFormat.clock(station.remaining()))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("이번 집중 시간").font(.headline)
+                            Text("시간").font(.headline)
                             FocusDurationPicker(minutes: $minutes, remainingMinutes: revisiting ? nil : min(480, max(1, Int(ceil(station.remaining() / 60)))))
                             if (1...480).contains(minutes) {
                                 JourneyTimetableView(minutes: minutes)
                             }
                             if !(1...480).contains(minutes) { Text("1~480분으로 설정해 주세요.").font(.footnote).foregroundStyle(.red) }
-                            if !revisiting && Double(minutes) * 60 > station.remaining() {
-                                KoreanText("도착 후 남는 집중 시간도 이 역의 기록에 보관됩니다.", style: .footnote, color: .secondaryLabel)
-                            }
                         }
-                        Label("정한 시간만큼 운행하고, 다음 출발은 내 페이스로.", systemImage: "hand.tap").font(.footnote).foregroundStyle(.secondary)
                     }
                 }.padding(24)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("출발 준비").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("집중").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 if let station = selectedStation {
-                    JourneyPrimaryButton(title: "\(minutes)분 집중 시작", symbol: "play.fill") {
+                    JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
                         if coordinator.board(station: station, duration: Double(minutes) * 60, revisiting: revisiting) {
                             onStarted(); dismiss()
                         }
@@ -147,23 +141,23 @@ private struct JourneyTimetableView: View {
     private var end: Date { Date.now.addingTimeInterval(Double(minutes) * 60) }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("이번 운행 시간표").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text("예정").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 16) {
-                    entry("출발", value: "지금")
+                    entry("시작", value: "지금")
                     Spacer(minLength: 4)
                     entry("집중", value: "\(minutes)분")
                     Spacer(minLength: 4)
-                    entry("종료 예정", value: end.formatted(date: .omitted, time: .shortened))
+                    entry("종료", value: end.formatted(date: .omitted, time: .shortened))
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    entry("출발", value: "지금")
+                    entry("시작", value: "지금")
                     entry("집중", value: "\(minutes)분")
-                    entry("종료 예정", value: end.formatted(date: .omitted, time: .shortened))
+                    entry("종료", value: end.formatted(date: .omitted, time: .shortened))
                 }
             }
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.blue.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+            .background(Color.accentColor.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
             .accessibilityElement(children: .combine)
     }
     private func entry(_ label: String, value: String) -> some View {
@@ -183,7 +177,7 @@ struct GoalStartLabel: View {
                 if goal.startReminderEnabled {
                     Text(goal.reminderState.title)
                         .foregroundStyle(goal.reminderState == .denied || goal.reminderState == .failed ? Color.orange : Color.secondary)
-                } else { Text("시작 시각 · 알림 꺼짐").foregroundStyle(.secondary) }
+                } else { Text("알림 꺼짐").foregroundStyle(.secondary) }
             }.font(.caption).accessibilityElement(children: .combine)
         }
     }

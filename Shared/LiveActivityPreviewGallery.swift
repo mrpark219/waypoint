@@ -43,10 +43,10 @@ struct LiveActivityPreviewGallery: View {
                 }.foregroundStyle(.white).padding(16).background(.black, in: RoundedRectangle(cornerRadius: 28))
                 Text("잠금 화면").font(.caption).foregroundStyle(.secondary)
                 LiveJourneyView(state: sample, stale: key == "expired")
-                    .background(Color(red: 0.035, green: 0.09, blue: 0.18), in: RoundedRectangle(cornerRadius: 24))
+                    .background(WaypointStyle.liveBackground, in: RoundedRectangle(cornerRadius: 24))
                 Text("StandBy 전체 화면 구성").font(.caption).foregroundStyle(.secondary)
                 LiveJourneyView(state: sample, stale: key == "expired", previewFullscreen: true)
-                    .background(Color(red: 0.035, green: 0.09, blue: 0.18), in: RoundedRectangle(cornerRadius: 24))
+                    .background(WaypointStyle.liveBackground, in: RoundedRectangle(cornerRadius: 24))
             }.padding(20)
         }.background(Color(.systemGroupedBackground)).accessibilityIdentifier("livePreviewGallery")
     }

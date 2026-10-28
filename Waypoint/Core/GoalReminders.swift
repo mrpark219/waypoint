@@ -26,8 +26,8 @@ struct GoalReminderPlan: Sendable, Equatable {
     var url: URL { URL(string: "waypoint://goal/\(goalID.uuidString)")! }
     func request(calendar: Calendar = .current) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = "목표를 시작할 시간이에요"
-        content.body = "\(title) · 준비되면 선로 위로 출발하세요."
+        content.title = "시작 알림"
+        content.body = title
         content.sound = .default
         content.threadIdentifier = "waypoint.goals"
         content.userInfo = ["goalID": goalID.uuidString, "url": url.absoluteString, "scheduledAt": date.timeIntervalSince1970]
@@ -79,7 +79,7 @@ struct SystemGoalReminderClient: GoalReminderClient {
         for plan in future {
             if let existing = pending.first(where: { $0.identifier == plan.identifier }),
                existing.content.userInfo["scheduledAt"] as? Double == plan.date.timeIntervalSince1970,
-               existing.content.body == "\(plan.title) · 준비되면 선로 위로 출발하세요." { continue }
+               existing.content.body == plan.title { continue }
             do { try await center.add(plan.request()) }
             catch { states[plan.goalID] = .failed; failed = true }
         }
@@ -95,8 +95,10 @@ struct SystemGoalReminderClient: GoalReminderClient {
 @MainActor @Observable final class GoalNavigation {
     static let shared = GoalNavigation()
     var requestedGoalID: UUID?
+    var requestedFocusHome = false
     var focusNotice: String?
     func open(_ url: URL) {
+        if url.scheme == "waypoint", url.host == "start" { requestedFocusHome = true; return }
         if let id = GoalReminderPlan.goalID(from: url) { requestedGoalID = id }
     }
 }

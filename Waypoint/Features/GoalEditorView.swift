@@ -45,13 +45,11 @@ struct GoalEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("예: 나만의 앱 완성하기", text: $title).font(.headline).accessibilityIdentifier("goalTitle")
-                    DisclosureGroup("설명 추가 (선택)", isExpanded: $showNotes) {
-                        TextField("이 여정이 나에게 중요한 이유", text: $notes, axis: .vertical).lineLimit(3...6)
+                    TextField("목표 이름", text: $title).font(.headline).accessibilityIdentifier("goalTitle")
+                    DisclosureGroup("메모", isExpanded: $showNotes) {
+                        TextField("메모", text: $notes, axis: .vertical).lineLimit(3...6)
                     }
-                } header: { Text("어디까지 나아갈까요?") } footer: {
-                    KoreanText(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "목표 이름을 입력하면 여정을 저장할 수 있어요." : "완벽한 계획보다 작은 시작이 중요해요. 역은 나중에 추가할 수 있어요.", style: .footnote, color: .secondaryLabel)
-                }
+                } header: { Text("목표") }
                 Section {
                     ForEach($drafts) { $draft in
                         VStack(alignment: .leading, spacing: 14) {
@@ -70,10 +68,10 @@ struct GoalEditorView: View {
                         drafts.append(StationDraft(name: "\(drafts.count + 1)번째 역"))
                     }.padding(.vertical, 6)
                 } header: { Text("정차역 · \(drafts.count)개") } footer: {
-                    KoreanText(drafts.isEmpty ? "여정에는 역이 하나 이상 필요해요." : "각 역까지 필요한 전체 집중 시간입니다. 한 번에 끝내지 않아도 여러 번 나누어 집중할 수 있어요.", style: .footnote, color: .secondaryLabel)
+                    Text(drafts.isEmpty ? "역을 하나 이상 추가하세요." : "역별 누적 목표 시간")
                 }
                 Section {
-                    Toggle("시작 시각 정하기", isOn: $hasPlannedStart).accessibilityIdentifier("scheduleStart")
+                    Toggle("시작 시간", isOn: $hasPlannedStart).accessibilityIdentifier("scheduleStart")
                     if hasPlannedStart {
                         DatePicker("목표 시작", selection: $plannedStart, displayedComponents: [.date, .hourAndMinute])
                             .accessibilityIdentifier("plannedStartDate")
@@ -85,13 +83,13 @@ struct GoalEditorView: View {
                             Link("iPhone 알림 설정 열기", destination: url).font(.footnote)
                         }
                     }
-                } header: { Text("출발 약속 (선택)") } footer: {
-                    KoreanText("목표의 시작 시각에 한 번 알려드립니다. 알림은 집중을 자동 시작하지 않으며, 다른 운행 중에도 새 타이머를 실행하지 않습니다.", style: .footnote, color: .secondaryLabel)
+                } header: { Text("일정") } footer: {
+                    Text("1회 알림")
                 }
                 if let validation { Text(validation).foregroundStyle(.red) }
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(goal == nil ? "새 여정" : "여정 편집")
+            .navigationTitle(goal == nil ? "새 목표" : "목표 편집")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("취소") { if dirty { discarding = true } else { dismiss() } }.disabled(saving) }
@@ -99,13 +97,13 @@ struct GoalEditorView: View {
                 ToolbarItem(placement: .bottomBar) { EditButton().disabled(drafts.isEmpty) }
             }
             .interactiveDismissDisabled(dirty || saving)
-            .confirmationDialog("이 역과 집중 기록을 삭제할까요?", isPresented: Binding(get: { !pendingDeletion.isEmpty }, set: { if !$0 { pendingDeletion = [] } }), titleVisibility: .visible) {
+            .confirmationDialog("역과 기록을 삭제할까요?", isPresented: Binding(get: { !pendingDeletion.isEmpty }, set: { if !$0 { pendingDeletion = [] } }), titleVisibility: .visible) {
                 Button("역과 기록 삭제", role: .destructive) { drafts.removeAll { pendingDeletion.contains($0.id) }; pendingDeletion = [] }
-            } message: { Text("여정을 저장하면 이 역의 집중 기록도 영구 삭제됩니다. 다른 역의 기록은 유지됩니다.") }
+            } message: { Text("저장 시 이 역의 기록도 삭제됩니다.") }
             .confirmationDialog("변경 내용을 저장하지 않고 닫을까요?", isPresented: $discarding, titleVisibility: .visible) {
                 Button("변경 내용 버리기", role: .destructive) { dismiss() }
             }
-            .alert(savedSuccessfully ? "목표는 저장했습니다" : "저장하지 못했습니다", isPresented: Binding(
+            .alert(savedSuccessfully ? "목표 저장됨" : "저장하지 못했습니다", isPresented: Binding(
                 get: { coordinator.errorMessage != nil || reminderNotice != nil },
                 set: { if !$0 { coordinator.errorMessage = nil; reminderNotice = nil } }
             )) {

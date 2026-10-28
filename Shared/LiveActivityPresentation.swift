@@ -9,10 +9,10 @@ enum FocusLivePhase: String {
     var title: String {
         switch self {
         case .running: "집중 중"
-        case .paused: "정차 중"
+        case .paused: "일시정지"
         case .expired: "시간 종료"
         case .completed: "집중 완료"
-        case .stopped: "기록 저장"
+        case .stopped: "저장됨"
         case .cancelled: "집중 취소"
         }
     }
@@ -54,7 +54,7 @@ struct LiveStatusSymbol: View {
     var stale = false
     var body: some View {
         let phase = state.phase(stale: stale)
-        Image(systemName: phase.symbol).foregroundStyle(.cyan)
+        Image(systemName: phase.symbol).foregroundStyle(WaypointStyle.mint)
             .accessibilityLabel(phase.title)
     }
 }
@@ -63,7 +63,7 @@ struct LiveStatusLabel: View {
     var stale = false
     var body: some View {
         Label { Text(state.phase(stale: stale).title) } icon: { LiveStatusSymbol(state: state, stale: stale) }
-            .foregroundStyle(.cyan)
+            .foregroundStyle(WaypointStyle.mint)
     }
 }
 struct LiveCountdown: View {
@@ -101,9 +101,9 @@ struct LiveSessionProgress: View {
             }.font(.caption2).foregroundStyle(.white.opacity(0.7))
             if phase == .running {
                 ProgressView(timerInterval: state.timerRange, countsDown: false)
-                    .labelsHidden().tint(.cyan)
+                    .labelsHidden().tint(WaypointStyle.mint)
             } else {
-                ProgressView(value: phase == .expired ? 1 : phase == .cancelled ? 0 : state.savedSessionProgress).tint(.cyan)
+                ProgressView(value: phase == .expired ? 1 : phase == .cancelled ? 0 : state.savedSessionProgress).tint(WaypointStyle.mint)
             }
         }.accessibilityElement(children: .combine)
     }
@@ -114,7 +114,7 @@ struct LiveExpandedDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(state.station).font(.headline).lineLimit(1).truncationMode(.middle)
-            Text(state.goal).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+            if state.goal != state.station { Text(state.goal).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
             LiveSessionProgress(state: state, stale: stale)
         }.foregroundStyle(.white).padding(.top, 4)
     }
@@ -134,7 +134,7 @@ struct LiveJourneyView: View {
                     .font(.system(size: 72, weight: .medium, design: .rounded))
                     .lineLimit(1).minimumScaleFactor(0.5)
                 Text(state.station).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
-                Text(state.goal).font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                if state.goal != state.station { Text(state.goal).font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
             } else {
                 HStack {
                     LiveStatusLabel(state: state, stale: stale).font(.caption.weight(.semibold))
@@ -148,7 +148,7 @@ struct LiveJourneyView: View {
                         .frame(width: 138, alignment: .leading)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(state.station).font(.headline).lineLimit(1).truncationMode(.middle)
-                        Text(state.goal).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                        if state.goal != state.station { Text(state.goal).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
                     }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped()
                 }
             }

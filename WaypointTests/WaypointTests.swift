@@ -138,7 +138,7 @@ struct WaypointTests {
         coordinator.recover(at: base.addingTimeInterval(500))
         #expect(coordinator.active == nil)
         #expect(coordinator.lastSession?.id == session.id)
-        #expect(coordinator.lastOutcome.contains("이번 역에 도착"))
+        #expect(coordinator.lastSession?.station?.state == .arrived)
     }
     @Test func oneActiveSessionAcrossGoals() throws {
         let store = try container(); let context = store.mainContext
@@ -467,6 +467,95 @@ struct WaypointTests {
         _ = await coordinator.synchronizeReminders()
         #expect(goal.reminderState == .scheduled)
     }
+    @Test func freeFocusHasNoSyntheticGoalAndCreditsOnlyActualTime() throws {
+        let store = try container(); let context = store.mainContext
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.startFree(duration: 300, at: base))
+        let session = try #require(coordinator.active)
+        #expect(session.station == nil)
+        #expect(try context.fetchCount(FetchDescriptor<Goal>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<Station>()) == 0)
+        coordinator.pause(at: base.addingTimeInterval(40))
+        coordinator.resume(at: base.addingTimeInterval(140))
+        #expect(coordinator.extendActive(minutes: 5, at: base.addingTimeInterval(150)))
+        coordinator.finish(at: base.addingTimeInterval(180))
+        #expect(session.elapsed() == 80)
+        #expect(session.plannedSeconds == 600)
+        #expect(session.focusedSeconds(on: base) == 80)
+        #expect(coordinator.active == nil)
+    }
+    @Test func freeAndGoalFocusShareTheRunningAndPausedLock() throws {
+        let store = try container(); let context = store.mainContext
+        let (goal, station, _) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.startFree(duration: 120, at: base))
+        coordinator.pause(at: base.addingTimeInterval(30))
+        #expect(!coordinator.board(station: station, duration: 120, at: base.addingTimeInterval(40)))
+        #expect(!coordinator.startFree(duration: 120, at: base.addingTimeInterval(40)))
+        coordinator.finish(at: base.addingTimeInterval(50))
+        #expect(goal.focusedSeconds() == 0)
+        #expect(coordinator.board(station: station, duration: 120, at: base.addingTimeInterval(60)))
+        coordinator.pause(at: base.addingTimeInterval(70))
+        #expect(!coordinator.startFree(duration: 120, at: base.addingTimeInterval(80)))
+        // Also reject an unrestored active session in a second coordinator.
+        let unrestored = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(!unrestored.startFree(duration: 120, at: base.addingTimeInterval(80)))
+        #expect(try context.fetch(FetchDescriptor<FocusSession>()).filter { $0.state.isActive }.count == 1)
+    }
+    @Test func independentFreeRecordSurvivesGoalDeletionAndDiskReopen() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("store")
+        defer { for suffix in ["", "-shm", "-wal"] { try? FileManager.default.removeItem(atPath: url.path + suffix) } }
+        let id: UUID
+        do {
+            let store = try container(url: url); let context = store.mainContext
+            let (goal, _, _) = journey(context)
+            let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+            #expect(coordinator.startFree(duration: 120, at: base))
+            id = try #require(coordinator.active?.id)
+            coordinator.pause(at: base.addingTimeInterval(30))
+            context.delete(goal); try context.save()
+        }
+        let reopened = try container(url: url)
+        let coordinator = FocusCoordinator(context: reopened.mainContext, externalIntegration: false)
+        coordinator.recover(at: base.addingTimeInterval(3600))
+        #expect(coordinator.active?.id == id)
+        #expect(coordinator.active?.state == .paused)
+        #expect(coordinator.active?.station == nil)
+        #expect(coordinator.active?.elapsed() == 30)
+        #expect(try reopened.mainContext.fetchCount(FetchDescriptor<Goal>()) == 0)
+    }
+    @Test func freeRecoveryCapsAtExpiryAndCancellationDoesNotCount() throws {
+        let store = try container(); let context = store.mainContext
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(!coordinator.startFree(duration: .infinity, at: base))
+        #expect(!coordinator.startFree(duration: 30, at: base))
+        #expect(!coordinator.startFree(duration: 28801, at: base))
+        #expect(coordinator.startFree(duration: 60, at: base))
+        let recovered = FocusCoordinator(context: context, externalIntegration: false)
+        recovered.recover(at: base.addingTimeInterval(3600))
+        #expect(recovered.active == nil)
+        #expect(recovered.lastSession?.elapsed() == 60)
+        #expect(recovered.startFree(duration: 120, at: base.addingTimeInterval(3700)))
+        let cancelled = try #require(recovered.active)
+        recovered.finish(cancelled: true, at: base.addingTimeInterval(3730))
+        #expect(cancelled.focusedSeconds(on: base) == 0)
+        #expect(try context.fetch(FetchDescriptor<FocusSession>()).reduce(0) { $0 + $1.focusedSeconds(on: base) } == 60)
+    }
+    @Test func freeActivityAndWidgetUseSessionProgressAndDailyTotals() throws {
+        let store = try container(); let context = store.mainContext
+        _ = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.startFree(duration: 120, at: base))
+        let session = try #require(coordinator.active)
+        let state = coordinator.content(for: session, at: base.addingTimeInterval(30))
+        #expect(state.goal == "자유 집중" && state.station == "자유 집중")
+        #expect(state.sessionProgress == 0.25 && state.progress == 0.25)
+        let snapshot = try coordinator.snapshot(at: base.addingTimeInterval(30))
+        #expect(snapshot.goal == "자유 집중")
+        #expect(snapshot.focusedSeconds == 30 && snapshot.todaySeconds == 30)
+        #expect(snapshot.progress == 0.25)
+    }
+
 }
 
 private actor RecordingReminderClient: GoalReminderClient {

@@ -8,11 +8,11 @@ struct FocusContinuationActions: View {
         if let station = session.station, let goal = station.goal {
             VStack(spacing: 14) {
                 if let next = goal.boardingStation {
-                    JourneyPrimaryButton(title: next.id == station.id ? "이어서 집중" : "다음 역으로 출발", symbol: "play.fill") { prepare(next, false) }
+                    JourneyPrimaryButton(title: next.id == station.id ? "이어서" : "다음 역", symbol: "play.fill") { prepare(next, false) }
                         .accessibilityIdentifier("continueFocus")
                 }
                 if station.state == .arrived || station.state == .completed {
-                    Button("이 역에서 한 번 더 집중", systemImage: "repeat") { prepare(station, true) }
+                    Button("한 번 더", systemImage: "repeat") { prepare(station, true) }
                         .buttonStyle(.bordered).controlSize(.large).accessibilityIdentifier("repeatStationFocus")
                 }
                 Menu {
@@ -20,9 +20,9 @@ struct FocusContinuationActions: View {
                         Button("역 목표에 \(minutes)분 추가") { _ = coordinator.addStationTime(station, minutes: minutes) }
                             .disabled(station.targetSeconds + Double(minutes) * 60 > 28800)
                     }
-                } label: { Label("이 역의 목표 시간 추가", systemImage: "plus.circle") }
+                } label: { Label("목표 시간 추가", systemImage: "plus.circle") }
                     .accessibilityIdentifier("addStationTime")
-                KoreanText("쌓인 기록은 그대로 유지됩니다. 한 번 더 집중해도 이전 운행을 덮어쓰지 않아요.", style: .footnote, color: .secondaryLabel, alignment: .center)
+
             }.frame(maxWidth: .infinity)
         }
     }

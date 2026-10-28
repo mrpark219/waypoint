@@ -3,7 +3,7 @@ import WidgetKit
 import ActivityKit
 
 @main struct WaypointWidgetBundle: WidgetBundle {
-    var body: some Widget { JourneyWidget(); TodayWidget(); FocusLiveActivity() }
+    var body: some Widget { JourneyWidget(); TodayWidget(); LockFocusWidget(); FocusLiveActivity() }
 }
 
 struct SnapshotEntry: TimelineEntry {
@@ -38,7 +38,7 @@ struct JourneyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "WaypointJourney", provider: JourneyProvider()) { entry in
             SnapshotWidgetView(entry: entry, today: false).containerBackground(.fill.tertiary, for: .widget)
-        }.configurationDisplayName("나의 여정").description("목표 진행률과 다음 도착역을 확인하세요.")
+        }.configurationDisplayName("집중 기록").description("집중 시간과 목표 진행률")
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -46,44 +46,43 @@ struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "WaypointToday", provider: JourneyProvider()) { entry in
             SnapshotWidgetView(entry: entry, today: true).containerBackground(.fill.tertiary, for: .widget)
-        }.configurationDisplayName("오늘의 집중").description("오늘의 집중 기록을 홈 화면과 스탠바이에서 확인하세요.")
+        }.configurationDisplayName("오늘 집중").description("오늘 집중 시간 · 홈 화면 및 StandBy")
             .supportedFamilies([.systemSmall])
     }
 }
 struct SnapshotWidgetView: View {
     let entry: SnapshotEntry
     let today: Bool
+    var body: some View {
+        Group {
+            if today {
+                TodayFocusWidgetContent(seconds: available ? currentToday : nil)
+            } else {
+                JourneyFocusWidgetContent(snapshot: entry.snapshot, available: available)
+            }
+        }.widgetURL(URL(string: "waypoint://start"))
+    }
+    private var available: Bool { entry.shared && !entry.failed }
+    private var currentToday: Double {
+        Calendar.current.isDate(entry.snapshot.generatedAt, inSameDayAs: entry.date) ? entry.snapshot.todaySeconds : 0
+    }
+}
+
+struct LockFocusWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "WaypointLockFocus", provider: JourneyProvider()) { entry in
+            LockWidgetEntryView(entry: entry)
+        }.configurationDisplayName("오늘 집중").description("잠금 화면의 집중 시간")
+            .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+private struct LockWidgetEntryView: View {
+    let entry: SnapshotEntry
     @Environment(\.widgetFamily) private var family
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label(today ? "오늘의 집중" : "Waypoint", systemImage: "tram.fill").font(.caption.bold()).foregroundStyle(.blue)
-            if !entry.shared {
-                Text("데이터 공유 설정 필요").font(.headline)
-                Text("앱과 위젯의 App Groups를 설정하세요.").font(.caption).foregroundStyle(.secondary)
-            } else if entry.failed {
-                Text("앱에서 여정을 열어 주세요").font(.headline)
-                Text("아직 공유 기록을 읽지 못했습니다.").font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text(entry.snapshot.goal).font(.headline).lineLimit(2)
-                if today {
-                    Text(FocusFormat.duration(Calendar.current.isDate(entry.snapshot.generatedAt, inSameDayAs: entry.date) ? entry.snapshot.todaySeconds : 0)).font(.title2.bold())
-                } else { Text(FocusFormat.duration(entry.snapshot.focusedSeconds)).font(.caption).foregroundStyle(.secondary) }
-                ProgressView(value: entry.snapshot.progress).tint(.blue)
-                if family == .systemMedium {
-                    HStack {
-                        Image(systemName: "circle.fill").font(.system(size: 6))
-                        Rectangle().frame(height: 2).foregroundStyle(.blue.opacity(0.3))
-                        Image(systemName: "tram.fill").foregroundStyle(.blue)
-                        Rectangle().frame(height: 2).foregroundStyle(.blue.opacity(0.3))
-                        Image(systemName: "mappin.circle.fill")
-                    }
-                    Text("\(entry.snapshot.segment) · 다음 역 \(entry.snapshot.station)").font(.caption).lineLimit(1)
-                } else { Text(entry.snapshot.station).font(.caption).lineLimit(1) }
-                Text("\(Int(entry.snapshot.progress * 100))% · \(entry.snapshot.generatedAt.formatted(date: .omitted, time: .shortened)) 기준")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .widgetURL(URL(string: "waypoint://journeys"))
+        LockFocusWidgetContent(family: family, seconds: entry.shared && !entry.failed ? (Calendar.current.isDate(entry.snapshot.generatedAt, inSameDayAs: entry.date) ? entry.snapshot.todaySeconds : 0) : nil)
+            .containerBackground(.fill.tertiary, for: .widget)
+            .widgetURL(URL(string: "waypoint://start"))
     }
 }
 
@@ -91,8 +90,8 @@ struct FocusLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusAttributes.self) { context in
             LiveJourneyView(state: context.state, stale: context.isStale)
-                .activityBackgroundTint(Color(red: 0.035, green: 0.09, blue: 0.18))
-                .activitySystemActionForegroundColor(.cyan)
+                .activityBackgroundTint(WaypointStyle.liveBackground)
+                .activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "waypoint://focus/\(context.attributes.sessionID.uuidString)"))
         } dynamicIsland: { context in
             DynamicIsland {
@@ -116,7 +115,7 @@ struct FocusLiveActivity: Widget {
                 LiveStatusSymbol(state: context.state, stale: context.isStale)
             }
             .widgetURL(URL(string: "waypoint://focus/\(context.attributes.sessionID.uuidString)"))
-            .keylineTint(.cyan)
+            .keylineTint(WaypointStyle.mint)
         }
     }
 }

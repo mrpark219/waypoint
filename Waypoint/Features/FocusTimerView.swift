@@ -7,6 +7,8 @@ struct FocusTimerView: View {
     @State private var ending = false
     @State private var preparingStation: Station?
     @State private var revisiting = false
+    @State private var repeatingFree = false
+    @State private var repeatMinutes = 25
     @AppStorage("keepFocusScreenAwake") private var keepScreenAwake = true
     @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize = 64.0
@@ -19,11 +21,12 @@ struct FocusTimerView: View {
                     let progress = min(1, session.elapsed(at: timeline.date) / session.plannedSeconds)
                     VStack(spacing: 24) {
                         VStack(spacing: 8) {
-                            Text(session.state == .paused ? "잠시 정차 중" : "선로 위에서 집중 중")
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
+                            Text(session.state == .paused ? "일시정지" : "집중 중")
+                                .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                             KoreanText(state.goal, style: .title2, weight: .bold, alignment: .center)
-                            Label(state.segment, systemImage: "tram.fill")
-                                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            if let station = session.station {
+                                KoreanText(station.name, style: .subheadline, color: .secondaryLabel, alignment: .center)
+                            }
                         }
                         VStack(spacing: 12) {
                             Text(FocusFormat.clock(session.remaining(at: timeline.date)))
@@ -32,13 +35,13 @@ struct FocusTimerView: View {
                                 .accessibilityIdentifier("focusCountdown")
                                 .accessibilityLabel("남은 집중 시간 \(FocusFormat.clock(session.remaining(at: timeline.date)))")
                                 .contentTransition(.numericText(countsDown: true))
-                            ProgressView(value: progress)
-                                .accessibilityLabel("이번 집중 진행률")
-                                .accessibilityValue("\(Int(progress * 100))퍼센트")
+
                         }
                         sessionTimetable(session)
-                        FocusSegmentView(progress: state.progress, paused: session.state == .paused)
-                        KoreanText(session.state == .paused ? "잠시 정차해도 괜찮아요. 준비되면 같은 선로에서 이어가세요." : "방향은 정해졌어요. 지금은 눈앞의 할 일에 집중하세요.", style: .footnote, color: .secondaryLabel, alignment: .center)
+                        FocusSegmentView(progress: progress, paused: session.state == .paused)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("이번 집중 진행률")
+                            .accessibilityValue("\(Int(progress * 100))퍼센트")
                         #if DEBUG
                         if ProcessInfo.processInfo.arguments.contains("-live-activity-testing") {
                             Text("Live Activities: \(coordinator.liveActivityCount)").font(.caption2).accessibilityIdentifier("liveActivityCount")
@@ -54,30 +57,37 @@ struct FocusTimerView: View {
                     .frame(maxWidth: 520).padding(24).frame(maxWidth: .infinity)
                 } else {
                     VStack(spacing: 20) {
-                        Image(systemName: "tram.fill")
-                            .font(.largeTitle).foregroundStyle(.white).padding(24)
-                            .background(.blue.gradient, in: Circle())
-                        KoreanText("운행을 마쳤습니다", style: .title2, weight: .bold, alignment: .center)
-                        KoreanText(coordinator.lastOutcome, color: .secondaryLabel, alignment: .center)
+                        Image(systemName: coordinator.lastSession?.state == .cancelled ? "xmark.circle" : "checkmark.circle")
+                            .font(.system(size: 26, weight: .light)).foregroundStyle(.tint)
+                        Text(coordinator.lastSession?.state == .cancelled ? "취소됨" : "집중 종료")
+                            .font(.title2.bold()).accessibilityIdentifier("focusResult")
+                        if coordinator.lastOutcome != "저장됨" && coordinator.lastSession?.state != .cancelled {
+                            Text(coordinator.lastOutcome).font(.subheadline).foregroundStyle(.secondary)
+                        }
                         if let session = coordinator.lastSession {
                             VStack(spacing: 8) {
                                 if let station = session.station {
                                     KoreanText(station.name, style: .headline, alignment: .center)
                                     if let goal = station.goal { KoreanText(goal.title, style: .subheadline, color: .secondaryLabel, alignment: .center) }
-                                }
+                                } else { Text("자유 집중").font(.headline) }
                                 if session.state != .cancelled {
-                                    Text("이번 집중 \(FocusFormat.clock(session.elapsed()))")
-                                        .font(.title3.weight(.semibold)).monospacedDigit()
+                                    Text(FocusFormat.clock(session.elapsed()))
+                                        .font(.system(size: 56, weight: .light, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                                 }
                             }
-                            .frame(maxWidth: .infinity).padding(20)
-                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
-                            FocusContinuationActions(session: session) { station, repeatVisit in
-                                revisiting = repeatVisit; preparingStation = station
+                            .frame(maxWidth: .infinity).padding(.vertical, 20)
+                            if session.station == nil {
+                                JourneyPrimaryButton(title: "한 번 더", symbol: "arrow.clockwise") {
+                                    repeatMinutes = Int(session.plannedSeconds / 60); repeatingFree = true
+                                }.accessibilityIdentifier("repeatFreeFocus")
+                            } else {
+                                FocusContinuationActions(session: session) { station, repeatVisit in
+                                    revisiting = repeatVisit; preparingStation = station
+                                }
                             }
                         }
-                        Button("여정으로 돌아가기") { dismiss() }
-                            .buttonStyle(.bordered).controlSize(.large)
+                        Button("완료") { dismiss() }
+                            .buttonStyle(.plain).foregroundStyle(.secondary).frame(minHeight: 44)
                     }
                     .frame(maxWidth: 520).padding(24).frame(maxWidth: .infinity)
                 }
@@ -86,10 +96,10 @@ struct FocusTimerView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let session = coordinator.active {
                     VStack(spacing: 10) {
-                        Button(session.state == .paused ? "다시 출발" : "일시정지", systemImage: session.state == .paused ? "play.fill" : "pause.fill") {
+                        Button(session.state == .paused ? "계속" : "일시정지", systemImage: session.state == .paused ? "play.fill" : "pause.fill") {
                             if session.state == .paused { coordinator.resume() } else { coordinator.pause() }
                         }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.borderedProminent).foregroundStyle(Color(.systemBackground)).controlSize(.large)
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier(session.state == .paused ? "resumeFocus" : "pauseFocus")
                         HStack(spacing: 24) {
@@ -111,11 +121,9 @@ struct FocusTimerView: View {
             }
             .onChange(of: timeline.date) { _, date in coordinator.tick(at: date) }
         }
-        .navigationTitle("집중 운행").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if coordinator.active == nil {
-                ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } }
-            } else {
+            if coordinator.active != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Toggle("화면 켜두기", isOn: $keepScreenAwake)
@@ -130,7 +138,18 @@ struct FocusTimerView: View {
                 FocusPreparationView(goal: goal, stationOverride: station, revisiting: revisiting, onStarted: {})
             }
         }
-        .alert("운행을 변경하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
+        .sheet(isPresented: $repeatingFree) {
+            NavigationStack {
+                ScrollView {
+                    FreeFocusSetup(minutes: $repeatMinutes) {
+                        if coordinator.startFree(duration: Double(repeatMinutes) * 60) { repeatingFree = false }
+                    }.padding(24)
+                }.background(Color(.systemGroupedBackground))
+                    .navigationTitle("자유 집중").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { repeatingFree = false } } }
+            }
+        }
+        .alert("변경 실패", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
             Button("확인") { coordinator.errorMessage = nil }
         } message: { Text(coordinator.errorMessage ?? "") }
         .onAppear(perform: updateScreenAwake)
@@ -139,8 +158,8 @@ struct FocusTimerView: View {
         .onChange(of: coordinator.active?.id) { _, _ in updateScreenAwake() }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .confirmationDialog("집중을 종료할까요?", isPresented: $ending, titleVisibility: .visible) {
-            Button("현재까지 기록하고 종료") { coordinator.finish() }
-            Button("기록 없이 취소", role: .destructive) { coordinator.finish(cancelled: true) }
+            Button("저장하고 종료") { coordinator.finish() }
+            Button("기록 취소", role: .destructive) { coordinator.finish(cancelled: true) }
         }
     }
     private func sessionTimetable(_ session: FocusSession) -> some View {
@@ -155,15 +174,15 @@ struct FocusTimerView: View {
     }
     private func departureTime(_ session: FocusSession) -> some View {
         HStack(spacing: 6) {
-            Label("출발", systemImage: "clock").foregroundStyle(.secondary)
+            Label("시작", systemImage: "clock").foregroundStyle(.secondary)
             Text(session.startedAt, style: .time)
         }.fixedSize(horizontal: true, vertical: false)
     }
     private func endTime(_ session: FocusSession) -> some View {
         HStack(spacing: 6) {
-            if session.state == .paused { Text("시간표도 잠시 정차 중").foregroundStyle(.secondary) }
+            if session.state == .paused { Text("일시정지").foregroundStyle(.secondary) }
             else {
-                Text("종료 예정").foregroundStyle(.secondary)
+                Text("종료").foregroundStyle(.secondary)
                 Text(session.projectedEnd(at: coordinator.now), style: .time)
             }
         }.fixedSize(horizontal: true, vertical: false)
@@ -192,22 +211,21 @@ private struct FocusSegmentView: View {
             let curve = RailCurve(start: start, control1: control1, control2: control2, end: end)
             let train = curve.point(at: t)
             ZStack {
-                Color(red: 0.04, green: 0.12, blue: 0.24)
-                curve.sleepers(halfWidth: 10, count: 14).stroke(.white.opacity(0.2), lineWidth: 2)
+                Color(.secondarySystemGroupedBackground)
+                curve.sleepers(halfWidth: 10, count: 14).stroke(Color.primary.opacity(0.08), lineWidth: 2)
                 ForEach([-1.0, 1.0], id: \.self) { side in
-                    curve.railPath(offset: side * 6).stroke(.white.opacity(0.4), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    curve.railPath(offset: side * 6, through: t).stroke(Color.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    curve.railPath(offset: side * 6).stroke(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    curve.railPath(offset: side * 6, through: t).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 }
-                Circle().fill(.white.opacity(0.8)).frame(width: 10, height: 10).position(start)
-                Circle().fill(.white).frame(width: 12, height: 12).position(end)
+                Circle().fill(Color.secondary.opacity(0.4)).frame(width: 10, height: 10).position(start)
+                Circle().fill(Color.accentColor).frame(width: 12, height: 12).position(end)
                 Image(systemName: paused ? "pause.fill" : "tram.fill")
                     .font(.body.weight(.bold)).foregroundStyle(.white).padding(10)
-                    .background(Color.blue, in: Circle()).position(train)
+                    .background(Color.accentColor, in: Circle()).position(train)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: t)
             }
             .clipShape(RoundedRectangle(cornerRadius: 22))
         }
-        .frame(height: 200)
-        .accessibilityHidden(true)
+        .frame(height: 136)
     }
 }
