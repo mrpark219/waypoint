@@ -24,9 +24,9 @@ struct GoalListView: View {
     var body: some View {
         NavigationStack(path: $path) {
             TabView(selection: $tab) {
-                Group { if showingTimer { Color(.systemGroupedBackground) } else { focusPage } }.tabItem { Label("집중", systemImage: "timer") }.tag(WorkspaceTab.focus)
-                Group { if showingTimer { Color(.systemGroupedBackground) } else { goalsPage } }.tabItem { Label("목표", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }.tag(WorkspaceTab.goals)
-                Group { if showingTimer { Color(.systemGroupedBackground) } else { recordsPage } }.tabItem { Label("기록", systemImage: "chart.bar.xaxis") }.tag(WorkspaceTab.records)
+                Group { if showingTimer { Color(.systemBackground) } else { focusPage } }.tabItem { Label("집중", systemImage: "timer") }.tag(WorkspaceTab.focus)
+                Group { if showingTimer { Color(.systemBackground) } else { goalsPage } }.tabItem { Label("목표", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }.tag(WorkspaceTab.goals)
+                Group { if showingTimer { Color(.systemBackground) } else { recordsPage } }.tabItem { Label("기록", systemImage: "chart.bar.xaxis") }.tag(WorkspaceTab.records)
             }
             .accessibilityHidden(showingTimer || creating || editing != nil || preparing != nil)
             .toolbar(.hidden, for: .navigationBar)
@@ -95,7 +95,7 @@ struct GoalListView: View {
                     }.buttonStyle(.plain).disabled(coordinator.active != nil).accessibilityIdentifier("prepareFocus")
                 }
             }.padding(24)
-        }.background(Color(.systemGroupedBackground))
+        }.background(Color(.systemBackground))
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if coordinator.active == nil {
                     JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
@@ -115,7 +115,7 @@ struct GoalListView: View {
                 if goals.isEmpty { Text("목표 없음").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 48) }
                 ForEach(goals) { goal in goalCard(goal) }
             }.padding(24)
-        }.background(Color(.systemGroupedBackground))
+        }.background(Color(.systemBackground))
     }
     private var recordsPage: some View {
         ScrollView {
@@ -140,7 +140,7 @@ struct GoalListView: View {
                         .accessibilityElement(children: .combine).accessibilityIdentifier("focusRecord")
                 }
             }.padding(24)
-        }.background(Color(.systemGroupedBackground))
+        }.background(Color(.systemBackground))
     }
     private func pageTitle(_ title: String) -> some View {
         Text(title).font(.system(.largeTitle).weight(.semibold)).padding(.top, 8)

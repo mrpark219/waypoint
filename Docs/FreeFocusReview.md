@@ -55,3 +55,9 @@
 - 전달 이미지는 `/Users/mrpark219/.codex/visualizations/2026/10/28/01a1808a-57a5-7ad3-a4e7-55035d043934/waypoint-review/`에 저장했습니다. StandBy만 순수 SwiftUI 텍스트 뷰를 고정 가로 캔버스로 내보냈고, 나머지는 시스템 진행선까지 렌더링된 UI 테스트 캡처입니다.
 - 미리보기의 글자색 상속으로 발생한 홈 위젯의 흰색 글자/밝은 배경 대비 문제를 수정하고 최종 캡처에서 확인했습니다.
 - 실제 기기 서명·App Groups 기록 공유와 시스템 Dynamic Island의 직접 시각 검증은 여전히 별도 확인 대상입니다. 사용자 실행 중인 iPhone 18 Pro나 기존 기록은 변경하지 않았습니다.
+
+## 후속 색상 변경
+
+사용자 요청에 따라 앱과 홈 화면 위젯, 잠금 화면 Live Activity는 라이트 모드에서 흰색 바탕을 사용하고 다크 모드에서는 시스템 외형을 따릅니다. StandBy는 어두운 구성을 유지합니다. Dynamic Island는 iOS가 검은 배경을 고정하므로 흰색으로 바꾸지 않습니다. 잠금 화면 소형 위젯도 시스템의 단색·배경 처리를 따릅니다.
+
+근거: [Apple Live Activities 색상 가이드](https://developer.apple.com/design/human-interface-guidelines/live-activities). 추가 개발이 필요한 기능은 [개발 목록](DevelopmentBacklog.md)에 정리했습니다.

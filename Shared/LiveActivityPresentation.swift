@@ -50,20 +50,22 @@ extension FocusAttributes.ContentState {
 }
 
 struct LiveStatusSymbol: View {
+    var darkSurface = true
     let state: FocusAttributes.ContentState
     var stale = false
     var body: some View {
         let phase = state.phase(stale: stale)
-        Image(systemName: phase.symbol).foregroundStyle(WaypointStyle.mint)
+        Image(systemName: phase.symbol).foregroundStyle(darkSurface ? WaypointStyle.mint : WaypointStyle.green)
             .accessibilityLabel(phase.title)
     }
 }
 struct LiveStatusLabel: View {
+    var darkSurface = true
     let state: FocusAttributes.ContentState
     var stale = false
     var body: some View {
-        Label { Text(state.phase(stale: stale).title) } icon: { LiveStatusSymbol(state: state, stale: stale) }
-            .foregroundStyle(WaypointStyle.mint)
+        Label { Text(state.phase(stale: stale).title) } icon: { LiveStatusSymbol(darkSurface: darkSurface, state: state, stale: stale) }
+            .foregroundStyle(darkSurface ? WaypointStyle.mint : WaypointStyle.green)
     }
 }
 struct LiveCountdown: View {
@@ -87,6 +89,7 @@ struct LiveCountdown: View {
     }
 }
 struct LiveSessionProgress: View {
+    var darkSurface = true
     let state: FocusAttributes.ContentState
     var stale = false
     var body: some View {
@@ -98,12 +101,12 @@ struct LiveSessionProgress: View {
                 if phase == .paused { Text("\(Int(state.savedSessionProgress * 100))%") }
                 else if phase == .expired { Text("앱에서 기록 확인") }
                 else if phase == .cancelled { Text("기록하지 않음") }
-            }.font(.caption2).foregroundStyle(.white.opacity(0.7))
+            }.font(.caption2).foregroundStyle(darkSurface ? Color.white.opacity(0.7) : Color.secondary)
             if phase == .running {
                 ProgressView(timerInterval: state.timerRange, countsDown: false)
-                    .labelsHidden().tint(WaypointStyle.mint)
+                    .labelsHidden().tint(darkSurface ? WaypointStyle.mint : WaypointStyle.green)
             } else {
-                ProgressView(value: phase == .expired ? 1 : phase == .cancelled ? 0 : state.savedSessionProgress).tint(WaypointStyle.mint)
+                ProgressView(value: phase == .expired ? 1 : phase == .cancelled ? 0 : state.savedSessionProgress).tint(darkSurface ? WaypointStyle.mint : WaypointStyle.green)
             }
         }.accessibilityElement(children: .combine)
     }
@@ -124,22 +127,26 @@ struct LiveJourneyView: View {
     var stale = false
     var previewFullscreen = false
     @Environment(\.isActivityFullscreen) private var fullscreen
+    @Environment(\.colorScheme) private var colorScheme
     var body: some View {
         let large = fullscreen || previewFullscreen
+        let dark = large || colorScheme == .dark
+        let primary = dark ? Color.white : Color.primary
+        let secondary = dark ? Color.white.opacity(0.7) : Color.secondary
         let phase = state.phase(stale: stale)
         VStack(alignment: .leading, spacing: large ? 18 : 12) {
             if large {
-                LiveStatusLabel(state: state, stale: stale).font(.headline)
+                LiveStatusLabel(darkSurface: dark, state: state, stale: stale).font(.headline)
                 LiveCountdown(state: state, stale: stale)
                     .font(.system(size: 72, weight: .medium, design: .rounded))
                     .lineLimit(1).minimumScaleFactor(0.5)
                 Text(state.station).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
-                if state.goal != state.station { Text(state.goal).font(.subheadline).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
+                if state.goal != state.station { Text(state.goal).font(.subheadline).foregroundStyle(secondary).lineLimit(1) }
             } else {
                 HStack {
-                    LiveStatusLabel(state: state, stale: stale).font(.caption.weight(.semibold))
+                    LiveStatusLabel(darkSurface: dark, state: state, stale: stale).font(.caption.weight(.semibold))
                     Spacer()
-                    Text("Waypoint").font(.caption2).foregroundStyle(.white.opacity(0.6))
+                    Text("Waypoint").font(.caption2).foregroundStyle(secondary)
                 }
                 HStack(alignment: .center, spacing: 16) {
                     LiveCountdown(state: state, stale: stale)
@@ -148,15 +155,28 @@ struct LiveJourneyView: View {
                         .frame(width: 138, alignment: .leading)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(state.station).font(.headline).lineLimit(1).truncationMode(.middle)
-                        if state.goal != state.station { Text(state.goal).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
+                        if state.goal != state.station { Text(state.goal).font(.caption).foregroundStyle(secondary).lineLimit(1) }
                     }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped()
                 }
             }
-            LiveSessionProgress(state: state, stale: stale)
+            LiveSessionProgress(darkSurface: dark, state: state, stale: stale)
             if large || phase == .expired {
                 Text(phase == .expired ? "집중 종료 · 앱에서 기록 확인" : state.segment)
-                    .font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1).truncationMode(.middle)
+                    .font(.caption).foregroundStyle(secondary).lineLimit(1).truncationMode(.middle)
             }
-        }.foregroundStyle(.white).padding(large ? 24 : 16)
+        }.foregroundStyle(primary).padding(large ? 24 : 16)
+    }
+}
+
+/// The Lock Screen follows light/dark appearance; StandBy remains dark.
+struct FocusLiveActivitySurface: View {
+    let state: FocusAttributes.ContentState
+    var stale = false
+    @Environment(\.isActivityFullscreen) private var fullscreen
+    @Environment(\.colorScheme) private var colorScheme
+    var body: some View {
+        LiveJourneyView(state: state, stale: stale)
+            .activityBackgroundTint(fullscreen ? WaypointStyle.standbyBackground : WaypointStyle.liveBackground)
+            .activitySystemActionForegroundColor(fullscreen || colorScheme == .dark ? .white : .black)
     }
 }

@@ -31,7 +31,7 @@ struct JourneyDetailView: View {
                 history
             }.padding(20)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color(.systemBackground))
         .toolbar(.visible, for: .navigationBar)
         .navigationTitle(goal.title).navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("편집", systemImage: "pencil") { editing = true }.disabled(coordinator.active?.station?.goal?.id == goal.id) }
@@ -93,7 +93,7 @@ struct JourneyDetailView: View {
                 }
             }
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
             .accessibilityElement(children: .combine)
     }
     @ViewBuilder private var bottomAction: some View {

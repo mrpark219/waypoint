@@ -37,7 +37,7 @@ struct JourneyProvider: TimelineProvider {
 struct JourneyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "WaypointJourney", provider: JourneyProvider()) { entry in
-            SnapshotWidgetView(entry: entry, today: false).containerBackground(.fill.tertiary, for: .widget)
+            SnapshotWidgetView(entry: entry, today: false).containerBackground(WaypointStyle.widgetBackground, for: .widget)
         }.configurationDisplayName("집중 기록").description("집중 시간과 목표 진행률")
             .supportedFamilies([.systemSmall, .systemMedium])
     }
@@ -45,7 +45,7 @@ struct JourneyWidget: Widget {
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "WaypointToday", provider: JourneyProvider()) { entry in
-            SnapshotWidgetView(entry: entry, today: true).containerBackground(.fill.tertiary, for: .widget)
+            SnapshotWidgetView(entry: entry, today: true).containerBackground(WaypointStyle.widgetBackground, for: .widget)
         }.configurationDisplayName("오늘 집중").description("오늘 집중 시간 · 홈 화면 및 StandBy")
             .supportedFamilies([.systemSmall])
     }
@@ -81,7 +81,7 @@ private struct LockWidgetEntryView: View {
     @Environment(\.widgetFamily) private var family
     var body: some View {
         LockFocusWidgetContent(family: family, seconds: entry.shared && !entry.failed ? (Calendar.current.isDate(entry.snapshot.generatedAt, inSameDayAs: entry.date) ? entry.snapshot.todaySeconds : 0) : nil)
-            .containerBackground(.fill.tertiary, for: .widget)
+            .containerBackground(WaypointStyle.widgetBackground, for: .widget)
             .widgetURL(URL(string: "waypoint://start"))
     }
 }
@@ -89,9 +89,7 @@ private struct LockWidgetEntryView: View {
 struct FocusLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusAttributes.self) { context in
-            LiveJourneyView(state: context.state, stale: context.isStale)
-                .activityBackgroundTint(WaypointStyle.liveBackground)
-                .activitySystemActionForegroundColor(.white)
+            FocusLiveActivitySurface(state: context.state, stale: context.isStale)
                 .widgetURL(URL(string: "waypoint://focus/\(context.attributes.sessionID.uuidString)"))
         } dynamicIsland: { context in
             DynamicIsland {

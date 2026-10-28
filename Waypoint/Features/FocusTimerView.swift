@@ -92,7 +92,7 @@ struct FocusTimerView: View {
                     .frame(maxWidth: 520).padding(24).frame(maxWidth: .infinity)
                 }
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color(.systemBackground))
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let session = coordinator.active {
                     VStack(spacing: 10) {
@@ -144,7 +144,7 @@ struct FocusTimerView: View {
                     FreeFocusSetup(minutes: $repeatMinutes) {
                         if coordinator.startFree(duration: Double(repeatMinutes) * 60) { repeatingFree = false }
                     }.padding(24)
-                }.background(Color(.systemGroupedBackground))
+                }.background(Color(.systemBackground))
                     .navigationTitle("자유 집중").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { repeatingFree = false } } }
             }
@@ -211,7 +211,7 @@ private struct FocusSegmentView: View {
             let curve = RailCurve(start: start, control1: control1, control2: control2, end: end)
             let train = curve.point(at: t)
             ZStack {
-                Color(.secondarySystemGroupedBackground)
+                Color(.secondarySystemBackground)
                 curve.sleepers(halfWidth: 10, count: 14).stroke(Color.primary.opacity(0.08), lineWidth: 2)
                 ForEach([-1.0, 1.0], id: \.self) { side in
                     curve.railPath(offset: side * 6).stroke(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))

@@ -46,7 +46,7 @@ struct LiveActivityPreviewGallery: View {
                     .background(WaypointStyle.liveBackground, in: RoundedRectangle(cornerRadius: 24))
                 Text("StandBy 전체 화면 구성").font(.caption).foregroundStyle(.secondary)
                 LiveJourneyView(state: sample, stale: key == "expired", previewFullscreen: true)
-                    .background(WaypointStyle.liveBackground, in: RoundedRectangle(cornerRadius: 24))
+                    .background(WaypointStyle.standbyBackground, in: RoundedRectangle(cornerRadius: 24))
             }.padding(20)
         }.background(Color(.systemGroupedBackground)).accessibilityIdentifier("livePreviewGallery")
     }

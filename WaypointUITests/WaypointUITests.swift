@@ -206,6 +206,16 @@ final class WaypointUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["systemSurfaceReview"].waitForExistence(timeout: 5))
         capture("홈 화면 위젯_레이아웃미리보기", app: app)
     }
+    @MainActor func testDarkLiveActivityAndHomeWidget() throws {
+        let app = XCUIApplication()
+        for surface in ["live", "home"] {
+            app.launchArguments = ["-ui-testing", "-system-surface-review", "-surface-name", surface, "-surface-dark-review"]
+            app.launch()
+            XCTAssertTrue(app.otherElements["systemSurfaceReview"].waitForExistence(timeout: 5))
+            capture("다크_\(surface)_레이아웃미리보기", app: app)
+            app.terminate()
+        }
+    }
     @MainActor func testLiveActivityLayouts() throws {
         let app = XCUIApplication()
         for state in ["running", "paused", "expired", "completed", "stopped", "cancelled", "long"] {

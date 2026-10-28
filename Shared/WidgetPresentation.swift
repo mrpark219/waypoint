@@ -3,7 +3,9 @@ import WidgetKit
 
 /// Shared by the widget extension and the explicitly labeled design preview.
 enum WaypointStyle {
-    static let liveBackground = Color(red: 0.055, green: 0.105, blue: 0.094)
+    static let liveBackground = Color(.systemBackground)
+    static let widgetBackground = Color(.systemBackground)
+    static let standbyBackground = Color(red: 0.055, green: 0.105, blue: 0.094)
     static let mint = Color(red: 0.478, green: 0.816, blue: 0.749)
     static let green = Color(red: 0.118, green: 0.322, blue: 0.302)
 }

@@ -4,7 +4,7 @@ struct JourneyCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         content.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24))
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 24))
     }
 }
 
@@ -61,7 +61,7 @@ struct FocusDurationPicker: View {
         Button { minutes = min(480, max(1, value)) } label: {
             Text(title ?? "\(value)분").font(.subheadline.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 12)
                 .background(minutes == value ? Color.accentColor : Color.accentColor.opacity(0.08), in: Capsule())
-                .foregroundStyle(minutes == value ? Color.white : Color.accentColor)
+                .foregroundStyle(minutes == value ? Color(.systemBackground) : Color.accentColor)
         }.buttonStyle(.plain).accessibilityAddTraits(minutes == value ? .isSelected : [])
     }
 }
@@ -110,7 +110,7 @@ struct FocusPreparationView: View {
                     }
                 }.padding(24)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color(.systemBackground))
             .navigationTitle("집중").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {

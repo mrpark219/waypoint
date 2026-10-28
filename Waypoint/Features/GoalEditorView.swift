@@ -88,6 +88,8 @@ struct GoalEditorView: View {
                 }
                 if let validation { Text(validation).foregroundStyle(.red) }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color(.systemBackground))
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(goal == nil ? "새 목표" : "목표 편집")
             .navigationBarTitleDisplayMode(.inline)
