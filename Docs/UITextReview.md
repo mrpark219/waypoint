@@ -4,7 +4,7 @@
 
 시작 화면은 기존 아이콘의 차창과 두 줄 철로를 간결한 벡터로 재구성했습니다. 아이보리 배경, 짙은 창, 작은 Waypoint 워드마크만 남겼습니다. 다크 모드에서는 배경과 워드마크가 시스템 외형을 따릅니다. 심볼 아래쪽에서도 두 레일이 이어집니다.
 
-`LaunchScreen.storyboard`를 실제 iOS Launch Screen으로 지정했습니다. Auto Layout으로 심볼 크기와 중앙 배치를 정하고, 앱에 별도 대기 시간이나 재생 애니메이션을 넣지 않았습니다. 테스트용 시작 화면 미리보기도 이 storyboard 자체를 읽습니다. 실제 시작 화면의 표시 시간과 캐시는 iOS가 관리합니다.
+`LaunchScreen.storyboard`를 실제 iOS Launch Screen으로 지정했습니다. Auto Layout으로 심볼 크기와 중앙 배치를 정하고, 이 리뷰 시점에는 앱에 별도 재생 애니메이션을 넣지 않았으며, 이후 사용자 요청에 따른 철로 애니메이션은 아래 후속 항목에 기록했습니다. 테스트용 시작 화면 미리보기도 이 storyboard 자체를 읽습니다. 실제 시작 화면의 표시 시간과 캐시는 iOS가 관리합니다.
 
 ## 리뷰에서 발견한 문제와 수정
 
@@ -38,3 +38,17 @@
 - 최종 한국어/스플래시 캡처: `/private/tmp/WaypointSplashScreensFinal.xcresult`, 갤러리·예약 설정: `/private/tmp/WaypointSplashFinalPass.xcresult`.
 - Debug 및 Release Simulator 빌드 성공. Release 앱에 `LaunchScreen.storyboardc` 포함 및 `UILaunchStoryboardName` 설정을 확인했습니다. Release 로그: `/private/tmp/WaypointSplashRelease.log`.
 - 테스트는 메모리 저장소와 별도 시뮬레이터를 사용했습니다. 사용자가 실행 중인 iPhone 18 Pro의 데이터는 건드리지 않았습니다. 실제 기기의 VoiceOver 읽기·iOS 18 실행·시스템 Dynamic Island 표시는 별도 확인 대상입니다.
+
+
+## 후속 요청: 철로가 그려지는 시작 애니메이션
+
+사용자 요청으로 정적 시작 화면의 심볼을 빈 차창으로 바꾸고, 앱 내부에서 두 레일이 약 0.6초에 걸쳐 그려진 다음 다섯 가로 침목이 위에서 아래로 차례로 나타나도록 했습니다. 약 1.2초 후 0.18초 페이드로 홈에 연결합니다. 로딩을 기다리는 척하는 진행 표시가 아니라 정해진 길이의 시작 연출입니다.
+
+앱을 처음 열 때만 재생하고, 다른 앱에서 복귀할 때 반복하지 않습니다. 실행·일시정지 중인 집중의 복원, 외부 URL·알림 진입, 앱이 비활성화되는 상황에서는 연출을 생략합니다. 시스템의 ‘동작 줄이기’를 켜면 즉시 홈으로 이동합니다. 시작 화면이 떠 있는 동안에도 기록 복원은 진행됩니다.
+
+- UI 테스트 3개 통과: 애니메이션 후 홈 진입·복귀 시 재생 방지, 동작 줄이기·도형 단계별 캡처, 기존 목표 생성→집중→기록 후 종료.
+- 결과: `/private/tmp/WaypointAnimatedLaunchPass.xcresult`.
+- Debug 및 Release Simulator 빌드 성공: `/private/tmp/WaypointAnimatedRelease.log`.
+- 실제 iPhone 17 Simulator 화면 녹화의 프레임에서 두 레일이 그려지는 중간 상태, 가로 침목이 모두 생긴 상태, 홈 전환을 확인했습니다. 영상: `/private/tmp/WaypointLaunchAnimation-iPhone17.mp4`.
+- 단계별 정지 화면은 실제 애니메이션과 같은 SwiftUI 도형을 사용합니다. 일반 UI 테스트에서는 시작 연출만 생략해 화면 검증을 안정적으로 유지하며, 전용 테스트에서는 실제 시작 연출을 실행합니다.
+- iOS 정적 Launch Screen과 앱 내부 연출을 구분하는 근거: [Apple 시작 화면 설정](https://developer.apple.com/documentation/xcode/specifying-your-apps-launch-screen).

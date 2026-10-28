@@ -57,6 +57,30 @@ final class WaypointUITests: XCTestCase {
         XCTAssertTrue(app.buttons["finishFocus"].isHittable)
         capture("최대 글씨 집중 화면", app: app)
     }
+    @MainActor func testAnimatedLaunchFinishesAndStaysDismissedOnResume() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-splash-animation-testing"]
+        app.launch()
+        XCTAssertTrue(app.buttons["createGoal"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.otherElements["animatedLaunch"].exists)
+        XCUIDevice.shared.press(.home); app.activate()
+        XCTAssertTrue(app.buttons["createGoal"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.otherElements["animatedLaunch"].exists)
+        app.buttons["createGoal"].tap()
+        XCTAssertTrue(app.textFields["goalTitle"].waitForExistence(timeout: 5))
+    }
+    @MainActor func testReducedMotionLaunchAndRailStages() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-splash-animation-testing", "-reduce-motion-testing"]
+        app.launch()
+        XCTAssertTrue(app.buttons["createGoal"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.otherElements["animatedLaunch"].exists)
+        app.terminate()
+        app.launchArguments = ["-ui-testing", "-launch-animation-review"]
+        app.launch()
+        XCTAssertTrue(app.otherElements["launchAnimationReview"].waitForExistence(timeout: 5))
+        capture("철로 스플래시_빈 차창_레일과 침목_완성", app: app)
+    }
     @MainActor func testLaunchScreenLightAndDark() throws {
         let app = XCUIApplication()
         for appearance in ["Light", "Dark"] {

@@ -9,7 +9,7 @@
                 <stackView opaque="NO" contentMode="scaleToFill" axis="vertical" alignment="center" spacing="24" translatesAutoresizingMaskIntoConstraints="NO" id="launch-stack">
                     <rect key="frame" x="126.5" y="300" width="140" height="218"/>
                     <subviews>
-                        <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchMark" translatesAutoresizingMaskIntoConstraints="NO" id="launch-mark">
+                        <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchShell" translatesAutoresizingMaskIntoConstraints="NO" id="launch-mark">
                             <rect key="frame" x="14" y="0.0" width="112" height="160"/>
                             <constraints><constraint firstAttribute="width" constant="112" id="mark-width"/><constraint firstAttribute="height" constant="160" id="mark-height"/></constraints>
                         </imageView>
@@ -27,5 +27,5 @@
         </view></viewController>
         <placeholder placeholderIdentifier="IBFirstResponder" id="launch-first-responder" sceneMemberID="firstResponder"/>
     </objects></scene></scenes>
-    <resources><image name="LaunchMark" width="112" height="160"/><namedColor name="LaunchBackground"><color red="0.973" green="0.969" blue="0.953" alpha="1" colorSpace="custom" customColorSpace="sRGB"/></namedColor><systemColor name="labelColor"><color white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/></systemColor></resources>
+    <resources><image name="LaunchShell" width="112" height="160"/><namedColor name="LaunchBackground"><color red="0.973" green="0.969" blue="0.953" alpha="1" colorSpace="custom" customColorSpace="sRGB"/></namedColor><systemColor name="labelColor"><color white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/></systemColor></resources>
 </document>
