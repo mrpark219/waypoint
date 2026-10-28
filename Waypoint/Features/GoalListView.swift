@@ -25,7 +25,7 @@ struct GoalListView: View {
                     summary
                     if !goals.isEmpty {
                         HStack {
-                            Text("나의 여정").font(.title3.bold())
+                            Text("나의 목표와 여정").font(.title3.bold())
                             Spacer()
                             Button("추가", systemImage: "plus") { creating = true }.font(.subheadline.weight(.semibold))
                         }
@@ -55,16 +55,16 @@ struct GoalListView: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("STAY ON TRACK.").font(.caption.weight(.bold)).tracking(2.5).foregroundStyle(.blue)
-            Text("다음 역으로,\n한 번 더 집중.").font(.system(.largeTitle, design: .rounded).bold())
-            Text(Date.now, format: .dateTime.month(.wide).day().weekday(.wide)).font(.subheadline).foregroundStyle(.secondary)
+            Text(WaypointBrand.motto).font(.system(.largeTitle, design: .rounded).bold())
+            Text(WaypointBrand.promise).font(.subheadline).foregroundStyle(.secondary)
         }.padding(.top, 12)
     }
     private var emptyState: some View {
         JourneyCard {
             VStack(alignment: .leading, spacing: 16) {
                 Image(systemName: "tram.fill").font(.largeTitle).foregroundStyle(.blue)
-                Text("나의 첫 여정을 만들어 보세요").font(.title2.bold())
-                Text("목표 하나, 도착역 하나면 충분해요.\n집중하는 만큼 기차가 나아갑니다.").foregroundStyle(.secondary)
+                Text("첫 목표부터, 오래 함께").font(.title2.bold())
+                Text("지금 마음에 둔 목표 하나면 충분해요.\n목표가 생길 때마다 새로운 노선을 이어가세요.").foregroundStyle(.secondary)
                 JourneyPrimaryButton(title: "첫 여정 만들기", symbol: "plus") { creating = true }.accessibilityIdentifier("createGoal")
             }
         }
@@ -112,7 +112,7 @@ struct GoalListView: View {
                 }
                 Text(state.segment).font(.caption).opacity(0.8)
             }.foregroundStyle(.white).padding(22).frame(maxWidth: .infinity, alignment: .leading)
-                .background(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24))
+                .background(Color.blue, in: RoundedRectangle(cornerRadius: 24))
         }.buttonStyle(.plain).accessibilityIdentifier("activeSession")
     }
     private func goalCard(_ goal: Goal) -> some View {
@@ -153,10 +153,17 @@ struct GoalListView: View {
         NavigationStack {
             Form {
                 Section("Stay on Track.") {
-                    Text("목표를 작은 역으로 나누고, 나에게 맞는 집중 시간을 정하세요. 역에 도착하면 잠시 쉬고 직접 다음 여정을 시작합니다.")
+                    Text(WaypointBrand.motto).font(.title2.bold())
+                    Text(WaypointBrand.promise)
+                }
+                Section("기차를 닮은 집중") {
+                    Text(WaypointBrand.philosophy)
+                    Label("방향과 시간은 출발 전에 정합니다", systemImage: "clock")
+                    Label("잠시 정차해도 쌓인 시간은 그대로입니다", systemImage: "pause.circle")
+                    Label("완료한 목표도 나의 여정으로 남습니다", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                 }
                 Section("화면을 잠가도 괜찮아요") {
-                    Text("집중 시간은 실제 시각으로 계산합니다. 집중 화면을 닫아도 운행은 계속되며 앱을 다시 열면 복원됩니다.")
+                    Text("집중 시간은 실제 시각으로 계산합니다. 홈으로 나가거나 화면을 잠가도 운행은 계속되며 앱을 다시 열면 복원됩니다.")
                 }
                 Section("홈 화면 위젯") {
                     Label(SnapshotStore.sharedURL == nil ? "데이터 공유 설정이 필요합니다" : "데이터 공유가 연결되었습니다", systemImage: "square.grid.2x2")

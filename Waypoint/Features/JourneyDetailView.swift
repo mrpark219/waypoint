@@ -41,7 +41,7 @@ struct JourneyDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             Label(goal.isComplete ? "목적지 도착" : "나의 여정", systemImage: goal.isComplete ? "checkmark.seal.fill" : "ticket.fill")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
-            Text(goal.isComplete ? "꾸준한 집중이\n여정을 완성했어요." : goal.boardingStation?.name ?? goal.title)
+            Text(goal.isComplete ? "이번 목표에 도착했어요.\n다음 여정도 함께해요." : goal.boardingStation?.name ?? goal.title)
                 .font(.system(.largeTitle, design: .rounded).bold())
             if let station = goal.boardingStation {
                 Text("\(goal.origin(for: station)) → \(station.name)").font(.headline).foregroundStyle(.secondary)
@@ -89,7 +89,7 @@ struct JourneyDetailView: View {
         let sessions = goal.stations.flatMap(\.sessions).sorted { $0.startedAt > $1.startedAt }
         if !sessions.isEmpty {
             JourneyCard {
-                DisclosureGroup("집중 기록 \(sessions.count)회", isExpanded: $showHistory) {
+                DisclosureGroup("지나온 집중 \(sessions.count)회", isExpanded: $showHistory) {
                     VStack(spacing: 16) {
                         ForEach(sessions) { session in
                             HStack {

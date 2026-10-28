@@ -78,8 +78,8 @@ struct FocusPreparationView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("집중할 준비가 되셨나요?").font(.largeTitle.bold())
-                    Text("시간을 정하고, 다음 역을 향해 출발하세요.").foregroundStyle(.secondary)
+                    Text("방향과 시간을 정하고,\n선로에 맡겨 보세요.").font(.largeTitle.bold())
+                    Text("출발한 뒤에는 지금의 할 일에만 집중하세요.").foregroundStyle(.secondary)
                     if let station = goal.boardingStation {
                         JourneyCard {
                             VStack(alignment: .leading, spacing: 16) {
@@ -93,12 +93,15 @@ struct FocusPreparationView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("이번 집중 시간").font(.headline)
                             FocusDurationPicker(minutes: $minutes, remainingMinutes: min(480, max(1, Int(ceil(station.remaining() / 60)))))
+                            if (1...480).contains(minutes) {
+                                JourneyTimetableView(minutes: minutes)
+                            }
                             if !(1...480).contains(minutes) { Text("1~480분으로 설정해 주세요.").font(.footnote).foregroundStyle(.red) }
                             if Double(minutes) * 60 > station.remaining() {
                                 Text("도착 후 남는 집중 시간도 이 역의 기록에 보관됩니다.").font(.footnote).foregroundStyle(.secondary)
                             }
                         }
-                        Label("다음 역은 자동으로 출발하지 않아요.", systemImage: "hand.tap").font(.footnote).foregroundStyle(.secondary)
+                        Label("정한 시간만큼 운행하고, 다음 출발은 내 페이스로.", systemImage: "hand.tap").font(.footnote).foregroundStyle(.secondary)
                     }
                 }.padding(24)
             }
@@ -122,6 +125,39 @@ struct FocusPreparationView: View {
             .alert("출발하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
                 Button("확인") { coordinator.errorMessage = nil }
             } message: { Text(coordinator.errorMessage ?? "") }
+        }
+    }
+}
+
+/// A session timetable: the time of this focus session, not the completion time of a long-term goal.
+private struct JourneyTimetableView: View {
+    let minutes: Int
+    private var end: Date { Date.now.addingTimeInterval(Double(minutes) * 60) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("이번 운행 시간표").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    entry("출발", value: "지금")
+                    Spacer(minLength: 4)
+                    entry("집중", value: "\(minutes)분")
+                    Spacer(minLength: 4)
+                    entry("종료 예정", value: end.formatted(date: .omitted, time: .shortened))
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    entry("출발", value: "지금")
+                    entry("집중", value: "\(minutes)분")
+                    entry("종료 예정", value: end.formatted(date: .omitted, time: .shortened))
+                }
+            }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.blue.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+            .accessibilityElement(children: .combine)
+    }
+    private func entry(_ label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit().fixedSize(horizontal: true, vertical: false)
         }
     }
 }

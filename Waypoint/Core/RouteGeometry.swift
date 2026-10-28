@@ -1,5 +1,38 @@
 import SwiftUI
 
+/// A shared centerline and its normal offsets keep both rails and the train aligned.
+struct RailCurve {
+    let start: CGPoint
+    let control1: CGPoint
+    let control2: CGPoint
+    let end: CGPoint
+
+    func point(at fraction: Double, offset: CGFloat = 0) -> CGPoint {
+        let t = min(1, max(0, fraction)), u = 1 - t
+        let center = CGPoint(x: u*u*u*start.x + 3*u*u*t*control1.x + 3*u*t*t*control2.x + t*t*t*end.x,
+                             y: u*u*u*start.y + 3*u*u*t*control1.y + 3*u*t*t*control2.y + t*t*t*end.y)
+        let dx = 3*u*u*(control1.x - start.x) + 6*u*t*(control2.x - control1.x) + 3*t*t*(end.x - control2.x)
+        let dy = 3*u*u*(control1.y - start.y) + 6*u*t*(control2.y - control1.y) + 3*t*t*(end.y - control2.y)
+        let length = max(0.001, hypot(dx, dy))
+        return CGPoint(x: center.x - dy / length * offset, y: center.y + dx / length * offset)
+    }
+    func railPath(offset: CGFloat, through fraction: Double = 1) -> Path {
+        let fraction = min(1, max(0, fraction))
+        return Path { path in
+            path.addLines((0...80).map { point(at: fraction * Double($0) / 80, offset: offset) })
+        }
+    }
+    func sleepers(halfWidth: CGFloat = 8, count: Int = 10) -> Path {
+        Path { path in
+            for i in 1...max(1, count) {
+                let t = Double(i) / Double(max(1, count) + 1)
+                path.move(to: point(at: t, offset: -halfWidth))
+                path.addLine(to: point(at: t, offset: halfWidth))
+            }
+        }
+    }
+}
+
 // Drawing and train placement share the same cubic Bézier control points.
 struct RouteGeometry {
     var count: Int
@@ -13,11 +46,12 @@ struct RouteGeometry {
         let a = anchor(index), b = anchor(index + 1)
         return (CGPoint(x: a.x, y: (a.y + b.y) / 2), CGPoint(x: b.x, y: (a.y + b.y) / 2))
     }
+    func curve(_ index: Int) -> RailCurve {
+        let (a, b) = controls(index)
+        return RailCurve(start: anchor(index), control1: a, control2: b, end: anchor(index + 1))
+    }
     func point(segment: Int, fraction: Double) -> CGPoint {
-        let i = min(max(0, segment), segments - 1), t = min(1, max(0, fraction)), u = 1 - t
-        let a = anchor(i), b = anchor(i + 1), (c, d) = controls(i)
-        return CGPoint(x: u*u*u*a.x + 3*u*u*t*c.x + 3*u*t*t*d.x + t*t*t*b.x,
-                       y: u*u*u*a.y + 3*u*u*t*c.y + 3*u*t*t*d.y + t*t*t*b.y)
+        curve(min(max(0, segment), segments - 1)).point(at: fraction)
     }
     func path(segment: Int) -> Path {
         Path { p in
@@ -42,9 +76,14 @@ struct JourneyRouteView: View {
             let fraction = stations.indices.contains(index) ? min(1, stations[index].focusedSeconds(at: date) / stations[index].targetSeconds) : 0
             ZStack {
                 ForEach(Array(stations.enumerated()), id: \.element.id) { i, station in
-                    geometry.path(segment: i).stroke(Color.secondary.opacity(0.18), style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                    geometry.path(segment: i).trim(from: 0, to: min(1, station.focusedSeconds(at: date) / station.targetSeconds))
-                        .stroke(Color.blue, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    let curve = geometry.curve(i)
+                    let progress = min(1, station.focusedSeconds(at: date) / station.targetSeconds)
+                    curve.sleepers(halfWidth: 7, count: compact ? 5 : 9)
+                        .stroke(Color.secondary.opacity(0.16), lineWidth: 2)
+                    ForEach([-1.0, 1.0], id: \.self) { side in
+                        curve.railPath(offset: side * 4).stroke(Color.secondary.opacity(0.24), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        curve.railPath(offset: side * 4, through: progress).stroke(Color.blue, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    }
                     Circle().fill(station.remaining(at: date) <= 0 ? Color.blue : Color(.systemBackground))
                         .frame(width: 18, height: 18).overlay(Circle().stroke(Color.blue, lineWidth: 3))
                         .position(geometry.anchor(i + 1))
@@ -55,7 +94,7 @@ struct JourneyRouteView: View {
                 }
                 if !stations.isEmpty {
                     Image(systemName: "tram.fill").font(.title2).foregroundStyle(.white).padding(10)
-                        .background(.blue, in: Circle()).shadow(color: .blue.opacity(0.25), radius: 10, y: 4)
+                        .background(.blue, in: Circle())
                         .position(geometry.point(segment: index, fraction: fraction))
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: fraction)
                 }

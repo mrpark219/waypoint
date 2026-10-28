@@ -284,4 +284,21 @@ struct WaypointTests {
         #expect(decoded.savedSessionProgress == 0.5)
         #expect(decoded.phase(stale: true) == .expired)
     }
+    @Test func pairedRailsRemainContinuousAndKeepTrainCentered() {
+        let route = RouteGeometry(count: 3, size: CGSize(width: 320, height: 400))
+        for segment in 0..<3 {
+            let curve = route.curve(segment)
+            for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                let left = curve.point(at: t, offset: -6)
+                let right = curve.point(at: t, offset: 6)
+                let train = curve.point(at: t)
+                #expect(abs(hypot(right.x - left.x, right.y - left.y) - 12) < 0.0001)
+                #expect(abs((left.x + right.x) / 2 - train.x) < 0.0001)
+                #expect(abs((left.y + right.y) / 2 - train.y) < 0.0001)
+            }
+            if segment < 2 {
+                #expect(curve.point(at: 1, offset: 6) == route.curve(segment + 1).point(at: 0, offset: 6))
+            }
+        }
+    }
 }

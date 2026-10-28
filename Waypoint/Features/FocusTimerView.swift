@@ -17,7 +17,7 @@ struct FocusTimerView: View {
                     let progress = min(1, session.elapsed(at: timeline.date) / session.plannedSeconds)
                     VStack(spacing: 24) {
                         VStack(spacing: 8) {
-                            Text(session.state == .paused ? "잠시 정차 중" : "목적지를 향해 집중 중")
+                            Text(session.state == .paused ? "잠시 정차 중" : "선로 위에서 집중 중")
                                 .font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
                             Text(state.goal).font(.title2.bold()).multilineTextAlignment(.center)
                             Label(state.segment, systemImage: "tram.fill")
@@ -33,8 +33,19 @@ struct FocusTimerView: View {
                                 .accessibilityLabel("이번 집중 진행률")
                                 .accessibilityValue("\(Int(progress * 100))퍼센트")
                         }
+                        HStack {
+                            Label("출발", systemImage: "clock").foregroundStyle(.secondary)
+                            Text(session.startedAt, style: .time)
+                            Spacer()
+                            if session.state == .paused {
+                                Text("시간표도 잠시 정차 중").foregroundStyle(.secondary)
+                            } else {
+                                Text("종료 예정").foregroundStyle(.secondary)
+                                Text(session.projectedEnd(at: timeline.date), style: .time)
+                            }
+                        }.font(.caption).monospacedDigit().accessibilityElement(children: .combine)
                         FocusSegmentView(progress: state.progress, paused: session.state == .paused)
-                        Text(session.state == .paused ? "준비되면 다시 출발하세요." : "이제 할 일에만 집중하세요. 기차는 계속 나아갑니다.")
+                        Text(session.state == .paused ? "잠시 정차해도 괜찮아요. 준비되면 같은 선로에서 이어가세요." : "방향은 정해졌어요. 지금은 눈앞의 할 일에 집중하세요.")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         #if DEBUG
                         if ProcessInfo.processInfo.arguments.contains("-live-activity-testing") {
@@ -137,17 +148,16 @@ private struct FocusSegmentView: View {
             let end = CGPoint(x: width * 0.88, y: height * 0.34)
             let control1 = CGPoint(x: width * 0.42, y: height * 0.72)
             let control2 = CGPoint(x: width * 0.58, y: height * 0.34)
-            let t = min(1, max(0, progress)), u = 1 - t
-            let train = CGPoint(x: u*u*u*start.x + 3*u*u*t*control1.x + 3*u*t*t*control2.x + t*t*t*end.x,
-                                y: u*u*u*start.y + 3*u*u*t*control1.y + 3*u*t*t*control2.y + t*t*t*end.y)
-            let route = Path { path in
-                path.move(to: start)
-                path.addCurve(to: end, control1: control1, control2: control2)
-            }
+            let t = min(1, max(0, progress))
+            let curve = RailCurve(start: start, control1: control1, control2: control2, end: end)
+            let train = curve.point(at: t)
             ZStack {
-                LinearGradient(colors: [Color(red: 0.04, green: 0.12, blue: 0.27), Color(red: 0.08, green: 0.25, blue: 0.48)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                route.stroke(.white.opacity(0.25), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                route.trimmedPath(from: 0, to: t).stroke(Color.cyan, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                Color(red: 0.04, green: 0.12, blue: 0.24)
+                curve.sleepers(halfWidth: 10, count: 14).stroke(.white.opacity(0.2), lineWidth: 2)
+                ForEach([-1.0, 1.0], id: \.self) { side in
+                    curve.railPath(offset: side * 6).stroke(.white.opacity(0.4), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    curve.railPath(offset: side * 6, through: t).stroke(Color.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                }
                 Circle().fill(.white.opacity(0.8)).frame(width: 10, height: 10).position(start)
                 Circle().fill(.white).frame(width: 12, height: 12).position(end)
                 Image(systemName: paused ? "pause.fill" : "tram.fill")

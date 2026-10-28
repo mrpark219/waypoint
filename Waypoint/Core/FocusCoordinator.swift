@@ -109,7 +109,7 @@ import WidgetKit
         let cancelled = session.state == .cancelled
         lastSession = session
         if cancelled { lastOutcome = "이번 집중은 취소했습니다. 이전에 쌓은 기록은 그대로 남아 있어요." }
-        else if session.station?.goal?.isComplete == true { lastOutcome = "모든 역을 지나 목적지에 도착했어요. 꾸준히 이어온 집중이 여정을 완성했습니다." }
+        else if session.station?.goal?.isComplete == true { lastOutcome = "이 목표의 모든 역에 도착했어요. 지나온 집중을 간직하고, 다음 목표도 함께 이어가요." }
         else if session.station?.state == .arrived { lastOutcome = "이번 역에 도착했어요. 잠시 쉬고, 준비되면 다음 역으로 직접 출발하세요." }
         else { lastOutcome = "목적지에 한 걸음 더 가까워졌어요. 다음 집중도 이 역에서 이어갑니다." }
     }
