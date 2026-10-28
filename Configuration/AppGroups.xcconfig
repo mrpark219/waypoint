@@ -1,0 +1,3 @@
+// Optional: assign to BOTH app and widget configurations only with a provisioned App Group.
+WAYPOINT_APP_GROUP_ID = group.com.waypoint.Waypoint
+CODE_SIGN_ENTITLEMENTS = Configuration/AppGroups.entitlements

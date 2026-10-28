@@ -6,6 +6,81 @@
 	objectVersion = 110;
 	objects = {
 
+        A20000000000000000000001 = {isa = PBXGroup; path = Configuration; sourceTree = "<group>"; children = (A20000000000000000000002, A20000000000000000000003, A20000000000000000000004,); };
+        A20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppGroups.xcconfig; sourceTree = "<group>"; };
+        A20000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AppGroups.entitlements; sourceTree = "<group>"; };
+        A20000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = AppInfo.plist; sourceTree = "<group>"; };
+
+
+        A10000000000000000000001 = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+        A10000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = WaypointWidgets; sourceTree = "<group>"; exceptions = (A10000000000000000000005,); };
+        A10000000000000000000005 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist,); target = A10000000000000000000003; };
+        A10000000000000000000004 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WaypointWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+        A10000000000000000000006 = {isa = PBXBuildFile; fileRef = A10000000000000000000004; settings = {ATTRIBUTES = (RemoveHeadersOnCopy,); }; };
+        A10000000000000000000007 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (A10000000000000000000006,); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+        A10000000000000000000008 = {isa = PBXContainerItemProxy; containerPortal = D6C9E86A3091A21C00ED7D4C; proxyType = 1; remoteGlobalIDString = A10000000000000000000003; remoteInfo = WaypointWidgets; };
+        A10000000000000000000009 = {isa = PBXTargetDependency; target = A10000000000000000000003; targetProxy = A10000000000000000000008; };
+        A1000000000000000000000A = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        A1000000000000000000000B = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        A1000000000000000000000C = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        A10000000000000000000003 = {
+            isa = PBXNativeTarget; buildConfigurationList = A1000000000000000000000D;
+            buildPhases = (A1000000000000000000000A, A1000000000000000000000B, A1000000000000000000000C,);
+            buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A10000000000000000000001, A10000000000000000000002,);
+            name = WaypointWidgets; productName = WaypointWidgets; productReference = A10000000000000000000004;
+            productType = "com.apple.product-type.app-extension";
+        };
+        A1000000000000000000000D = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000E, A1000000000000000000000F,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        A1000000000000000000000E = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+            APPLICATION_EXTENSION_API_ONLY = YES;
+            CODE_SIGN_STYLE = Automatic;
+            DEVELOPMENT_TEAM = 22D2N249VA;
+            CURRENT_PROJECT_VERSION = 1;
+            MARKETING_VERSION = 1.0;
+            GENERATE_INFOPLIST_FILE = YES;
+            INFOPLIST_FILE = WaypointWidgets/Info.plist;
+            INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
+            INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
+            IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+            LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+            PRODUCT_BUNDLE_IDENTIFIER = com.waypoint.Waypoint.widgets;
+            PRODUCT_NAME = "$(TARGET_NAME)";
+            SDKROOT = iphoneos;
+            SKIP_INSTALL = YES;
+            SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+            SUPPORTS_MACCATALYST = NO;
+            SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+            SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+            SWIFT_VERSION = 6.0;
+            SWIFT_EMIT_LOC_STRINGS = YES;
+            TARGETED_DEVICE_FAMILY = 1;
+        }; };
+        A1000000000000000000000F = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+            APPLICATION_EXTENSION_API_ONLY = YES;
+            CODE_SIGN_STYLE = Automatic;
+            DEVELOPMENT_TEAM = 22D2N249VA;
+            CURRENT_PROJECT_VERSION = 1;
+            MARKETING_VERSION = 1.0;
+            GENERATE_INFOPLIST_FILE = YES;
+            INFOPLIST_FILE = WaypointWidgets/Info.plist;
+            INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
+            INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
+            IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+            LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+            PRODUCT_BUNDLE_IDENTIFIER = com.waypoint.Waypoint.widgets;
+            PRODUCT_NAME = "$(TARGET_NAME)";
+            SDKROOT = iphoneos;
+            SKIP_INSTALL = YES;
+            SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+            SUPPORTS_MACCATALYST = NO;
+            SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+            SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+            SWIFT_VERSION = 6.0;
+            SWIFT_EMIT_LOC_STRINGS = YES;
+            TARGETED_DEVICE_FAMILY = 1;
+        }; };
+
+
 /* Begin PBXContainerItemProxy section */
 		D6C9E8823091A21E00ED7D4C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -69,6 +144,9 @@
 		D6C9E8693091A21C00ED7D4C = {
 			isa = PBXGroup;
 			children = (
+				A20000000000000000000001,
+				A10000000000000000000001,
+				A10000000000000000000002,
 				D6C9E8743091A21C00ED7D4C /* Waypoint */,
 				D6C9E8843091A21E00ED7D4C /* WaypointTests */,
 				D6C9E88E3091A21E00ED7D4C /* WaypointUITests */,
@@ -80,6 +158,7 @@
 			isa = PBXGroup;
 			children = (
 				D6C9E8723091A21C00ED7D4C /* Waypoint.app */,
+				A10000000000000000000004,
 				D6C9E8813091A21E00ED7D4C /* WaypointTests.xctest */,
 				D6C9E88B3091A21E00ED7D4C /* WaypointUITests.xctest */,
 			);
@@ -96,11 +175,13 @@
 				D6C9E86E3091A21C00ED7D4C /* Sources */,
 				D6C9E86F3091A21C00ED7D4C /* Frameworks */,
 				D6C9E8703091A21C00ED7D4C /* Resources */,
+				A10000000000000000000007,
 			);
 			buildRules = (
 			);
 			fileSystemSynchronizedGroups = (
 				D6C9E8743091A21C00ED7D4C /* Waypoint */,
+				A10000000000000000000001,
 			);
 			name = Waypoint;
 			productName = Waypoint;
@@ -189,6 +270,7 @@
 				D6C9E8713091A21C00ED7D4C /* Waypoint */,
 				D6C9E8803091A21E00ED7D4C /* WaypointTests */,
 				D6C9E88A3091A21E00ED7D4C /* WaypointUITests */,
+				A10000000000000000000003,
 			);
 		};
 /* End PBXProject section */
@@ -363,6 +445,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                INFOPLIST_FILE = Configuration/AppInfo.plist;
+                INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+                INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
+                INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -396,10 +482,10 @@
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -408,6 +494,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                INFOPLIST_FILE = Configuration/AppInfo.plist;
+                INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+                INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
+                INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -441,10 +531,10 @@
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
@@ -470,7 +560,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Waypoint.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Waypoint";
 			};
@@ -497,7 +587,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Waypoint.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Waypoint";
 			};
@@ -523,7 +613,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_TARGET_NAME = Waypoint;
 			};
@@ -549,7 +639,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_TARGET_NAME = Waypoint;
 			};
