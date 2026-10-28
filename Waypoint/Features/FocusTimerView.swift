@@ -5,42 +5,134 @@ struct FocusTimerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var ending = false
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize = 64.0
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             ScrollView {
-                VStack(spacing: 24) {
-                    if let session = coordinator.active {
-                        let state = coordinator.content(for: session, at: timeline.date)
-                        Text(state.goal).font(.title2.bold()).multilineTextAlignment(.center)
-                        Label(state.segment, systemImage: "tram.fill").font(.subheadline).foregroundStyle(.secondary)
-                        Text(FocusFormat.clock(session.remaining(at: timeline.date)))
-                            .font(.system(size: clockSize, weight: .light, design: .rounded)).monospacedDigit()
-                            .minimumScaleFactor(0.5).lineLimit(1)
-                            .accessibilityLabel("남은 집중 시간 \(FocusFormat.clock(session.remaining(at: timeline.date)))")
-                            .contentTransition(.numericText(countsDown: true))
-                        Text(session.state == .paused ? "잠시 정차 중" : "목적지를 향해 집중 중").foregroundStyle(.blue)
-                        ProgressView(value: min(1, session.elapsed(at: timeline.date) / session.plannedSeconds))
-                        if let goal = session.station?.goal { JourneyRouteView(goal: goal, date: timeline.date) }
+                if let session = coordinator.active {
+                    let state = coordinator.content(for: session, at: timeline.date)
+                    let progress = min(1, session.elapsed(at: timeline.date) / session.plannedSeconds)
+                    VStack(spacing: 24) {
+                        VStack(spacing: 8) {
+                            Text(session.state == .paused ? "잠시 정차 중" : "목적지를 향해 집중 중")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
+                            Text(state.goal).font(.title2.bold()).multilineTextAlignment(.center)
+                            Label(state.segment, systemImage: "tram.fill")
+                                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }
+                        VStack(spacing: 12) {
+                            Text(FocusFormat.clock(session.remaining(at: timeline.date)))
+                                .font(.system(size: clockSize, weight: .light, design: .rounded))
+                                .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
+                                .accessibilityLabel("남은 집중 시간 \(FocusFormat.clock(session.remaining(at: timeline.date)))")
+                                .contentTransition(.numericText(countsDown: true))
+                            ProgressView(value: progress)
+                                .accessibilityLabel("이번 집중 진행률")
+                                .accessibilityValue("\(Int(progress * 100))퍼센트")
+                        }
+                        FocusSegmentView(progress: state.progress, paused: session.state == .paused)
+                        Text(session.state == .paused ? "화면을 닫아도 정차 상태가 유지됩니다." : "화면을 닫거나 잠가도 집중은 계속됩니다.")
+                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        if let message = coordinator.activityMessage {
+                            Text(message).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }
+                    }
+                    .frame(maxWidth: 520).padding(24).frame(maxWidth: .infinity)
+                } else {
+                    VStack(spacing: 20) {
+                        Image(systemName: "tram.fill")
+                            .font(.largeTitle).foregroundStyle(.white).padding(24)
+                            .background(.blue.gradient, in: Circle())
+                        Text("운행을 마쳤습니다").font(.title2.bold())
+                        Text(coordinator.lastOutcome).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        if let session = coordinator.lastSession {
+                            VStack(spacing: 8) {
+                                if let station = session.station {
+                                    Text(station.name).font(.headline)
+                                    if let goal = station.goal { Text(goal.title).font(.subheadline).foregroundStyle(.secondary) }
+                                }
+                                if session.state != .cancelled {
+                                    Text("이번 집중 \(FocusFormat.clock(session.elapsed()))")
+                                        .font(.title3.weight(.semibold)).monospacedDigit()
+                                }
+                            }
+                            .frame(maxWidth: .infinity).padding(20)
+                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                        }
+                        Button("여정으로 돌아가기") { dismiss() }
+                            .buttonStyle(.borderedProminent).controlSize(.large)
+                    }
+                    .frame(maxWidth: 520).padding(24).frame(maxWidth: .infinity)
+                }
+            }
+            .background(Color(.systemGroupedBackground))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let session = coordinator.active {
+                    VStack(spacing: 10) {
                         Button(session.state == .paused ? "다시 출발" : "일시정지", systemImage: session.state == .paused ? "play.fill" : "pause.fill") {
                             if session.state == .paused { coordinator.resume() } else { coordinator.pause() }
-                        }.buttonStyle(.borderedProminent).controlSize(.large)
+                        }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier(session.state == .paused ? "resumeFocus" : "pauseFocus")
                         Button("집중 종료", role: .destructive) { ending = true }
-                        Text("화면을 잠가도 시각을 기준으로 집중 시간을 계산합니다. 앱을 다시 열면 진행 중인 세션을 복원합니다.")
-                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    } else {
-                        ContentUnavailableView("운행을 마쳤습니다", systemImage: "checkmark.circle", description: Text(coordinator.lastOutcome))
-                        Button("여정으로 돌아가기") { dismiss() }.buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("finishFocus")
                     }
-                    if let message = coordinator.activityMessage { Text(message).font(.footnote).foregroundStyle(.secondary) }
-                }.padding(24)
+                    .padding(.horizontal, 24).padding(.vertical, 12)
+                    .frame(maxWidth: .infinity)
+                    .background(.regularMaterial)
+                }
             }
             .onChange(of: timeline.date) { _, date in coordinator.tick(at: date) }
         }
         .navigationTitle("집중 운행").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(coordinator.active == nil ? "닫기" : coordinator.active?.state == .paused ? "닫기 · 정차 유지" : "닫기 · 집중 계속") { dismiss() }
+            }
+        }
         .confirmationDialog("집중을 종료할까요?", isPresented: $ending, titleVisibility: .visible) {
             Button("현재까지 기록하고 종료") { coordinator.finish() }
             Button("기록 없이 취소", role: .destructive) { coordinator.finish(cancelled: true) }
         }
+    }
+}
+
+/// A quiet, bounded illustration of this session rather than the entire journey.
+private struct FocusSegmentView: View {
+    var progress: Double
+    var paused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let height = proxy.size.height
+            let start = CGPoint(x: width * 0.12, y: height * 0.72)
+            let end = CGPoint(x: width * 0.88, y: height * 0.34)
+            let control1 = CGPoint(x: width * 0.42, y: height * 0.72)
+            let control2 = CGPoint(x: width * 0.58, y: height * 0.34)
+            let t = min(1, max(0, progress)), u = 1 - t
+            let train = CGPoint(x: u*u*u*start.x + 3*u*u*t*control1.x + 3*u*t*t*control2.x + t*t*t*end.x,
+                                y: u*u*u*start.y + 3*u*u*t*control1.y + 3*u*t*t*control2.y + t*t*t*end.y)
+            let route = Path { path in
+                path.move(to: start)
+                path.addCurve(to: end, control1: control1, control2: control2)
+            }
+            ZStack {
+                LinearGradient(colors: [Color(red: 0.04, green: 0.12, blue: 0.27), Color(red: 0.08, green: 0.25, blue: 0.48)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                route.stroke(.white.opacity(0.25), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                route.trimmedPath(from: 0, to: t).stroke(Color.cyan, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                Circle().fill(.white.opacity(0.8)).frame(width: 10, height: 10).position(start)
+                Circle().fill(.white).frame(width: 12, height: 12).position(end)
+                Image(systemName: paused ? "pause.fill" : "tram.fill")
+                    .font(.body.weight(.bold)).foregroundStyle(.white).padding(10)
+                    .background(Color.blue, in: Circle()).position(train)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: t)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22))
+        }
+        .frame(height: 200)
+        .accessibilityHidden(true)
     }
 }

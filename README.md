@@ -141,3 +141,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 최종 결과 파일은 `/private/tmp/WaypointTests-complete.xcresult`, 빌드 로그는 `/private/tmp/WaypointRelease-complete.log`입니다. 임시 산출물은 Git에 포함하지 않습니다.
 
 검토한 경고: App Intents 미사용으로 인한 메타데이터 추출 생략 메시지는 초기 검증에서 발생했으며 해당 기능을 추가하지 않아도 빌드는 가능합니다. Xcode/Simulator의 SDK 빌드 번호 파싱(`invalidDigitCount`), debugger version, 접근성 런타임 중복 클래스 진단도 관찰됐으나 최종 테스트는 성공했습니다. 시스템 런타임 파일은 수정하지 않았습니다.
+
+## UX 개선
+
+GPT-6.1 Terra의 리뷰를 반영해 홈 대시보드, 집중 승차권과 한 번에 출발하는 흐름, 고정된 타이머 조작부, 상황별 집중 결과 화면을 추가했습니다. 시간은 프리셋이나 숫자로 설정하며, 처음에는 목표 이름만 입력해도 기본 역으로 시작할 수 있습니다. 구체적인 문제와 변경 이유는 [디자인 리뷰](Docs/DesignReview.md)에 정리했습니다.

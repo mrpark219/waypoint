@@ -4,92 +4,106 @@ struct JourneyDetailView: View {
     let goal: Goal
     @Environment(FocusCoordinator.self) private var coordinator
     @State private var editing = false
+    @State private var preparing = false
     @State private var timer = false
-    @State private var minutes = 25
-    private var nextStation: Station? {
-        goal.orderedStations.first { $0.state == .waiting || $0.state == .traveling }
-    }
+    @State private var showHistory = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(goal.isComplete ? "목적지에 도착했습니다" : "오늘도 선로 위에서").font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
-                    if !goal.notes.isEmpty { Text(goal.notes).foregroundStyle(.secondary) }
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("\(Int(goal.progress(at: coordinator.now) * 100))%").font(.system(.largeTitle, design: .rounded).bold())
-                        Spacer()
-                        Text("\(FocusFormat.duration(goal.focusedSeconds(at: coordinator.now))) / \(FocusFormat.duration(goal.targetSeconds))").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    ProgressView(value: goal.progress(at: coordinator.now))
-                }
-                JourneyRouteView(goal: goal, date: coordinator.now).padding(.horizontal, 4)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24))
-                if let station = nextStation {
+                overview
+                JourneyCard {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(station.state == .waiting ? "다음 출발을 기다리고 있어요" : "다음 도착역").font(.caption).foregroundStyle(.secondary)
-                        Text(station.name).font(.title2.bold())
-                        let ordered = goal.orderedStations
-                        let index = ordered.firstIndex(where: { $0.id == station.id }) ?? 0
-                        Text("현재 구간 · \(index > 0 ? ordered[index - 1].name : "출발지") → \(station.name)")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                        Text("도착까지 \(FocusFormat.duration(station.remaining()))").foregroundStyle(.secondary)
-                        if station.state == .waiting {
-                            Button("이 역으로 출발", systemImage: "tram.fill") { coordinator.depart(station) }
-                                .buttonStyle(.borderedProminent).disabled(coordinator.active != nil)
-                        } else {
-                            Stepper("이번 집중 \(minutes)분", value: $minutes, in: 1...480)
-                            Button("집중 운행 시작", systemImage: "play.fill") {
-                                coordinator.start(station: station, duration: Double(minutes * 60))
-                                if coordinator.active != nil { timer = true }
-                            }.buttonStyle(.borderedProminent).disabled(coordinator.active != nil)
-                        }
-                        Text("도착 후에는 직접 다음 역으로 출발합니다. 초과 집중 시간은 현재 역에 보존됩니다.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
-                } else if goal.isComplete {
-                    Label("모든 역을 지나왔어요. 수고하셨습니다!", systemImage: "checkmark.seal.fill").foregroundStyle(.blue)
+                        Label("나의 노선", systemImage: "point.topleft.down.to.point.bottomright.curvepath").font(.headline)
+                        JourneyRouteView(goal: goal, date: coordinator.now, compact: true)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("정차역").font(.headline)
-                    ForEach(goal.orderedStations) { station in
-                        HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: station.remaining() <= 0 ? "checkmark.circle.fill" : "circle.dotted").foregroundStyle(.blue)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(station.name).fontWeight(.medium)
-                                Text("\(FocusFormat.duration(station.focusedSeconds())) / \(FocusFormat.duration(station.targetSeconds))").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(station.state.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        }
+                    HStack { Text("정차역").font(.title3.bold()); Spacer(); Text("\(goal.stations.count)개 역").font(.subheadline).foregroundStyle(.secondary) }
+                    ForEach(Array(goal.orderedStations.enumerated()), id: \.element.id) { index, station in
+                        stationRow(station, index: index)
                     }
                 }
-                let sessions = goal.stations.flatMap(\.sessions).sorted { $0.startedAt > $1.startedAt }
-                if !sessions.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("집중 기록").font(.headline)
-                        ForEach(sessions) { session in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(session.station?.name ?? "역")
-                                    Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(session.state == .cancelled ? "취소" : FocusFormat.duration(session.elapsed())).font(.subheadline.monospacedDigit())
-                            }
-                        }
-                    }
+                if !goal.notes.isEmpty {
+                    JourneyCard { VStack(alignment: .leading, spacing: 8) { Text("이 여정의 이유").font(.headline); Text(goal.notes).foregroundStyle(.secondary) } }
                 }
-            }.padding(24)
+                history
+            }.padding(20)
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(goal.title).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            Button("여정 편집", systemImage: "pencil") { editing = true }.disabled(coordinator.active?.station?.goal?.id == goal.id)
-            if coordinator.active != nil { Button("집중 화면", systemImage: "timer") { timer = true } }
-        }
+        .toolbar { Button("여정 편집", systemImage: "pencil") { editing = true }.disabled(coordinator.active?.station?.goal?.id == goal.id) }
+        .safeAreaInset(edge: .bottom) { bottomAction }
         .sheet(isPresented: $editing) { GoalEditorView(goal: goal) }
-        .sheet(isPresented: $timer) { NavigationStack { FocusTimerView() } }
-        .onAppear { minutes = min(480, max(1, Int(ceil((nextStation?.remaining() ?? 1500) / 60)))) }
+        .sheet(isPresented: $preparing) { FocusPreparationView(goal: goal) }
+        .fullScreenCover(isPresented: $timer) { NavigationStack { FocusTimerView() } }
+    }
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label(goal.isComplete ? "목적지 도착" : "나의 여정", systemImage: goal.isComplete ? "checkmark.seal.fill" : "ticket.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
+            Text(goal.isComplete ? "꾸준한 집중이\n여정을 완성했어요." : goal.boardingStation?.name ?? goal.title)
+                .font(.system(.largeTitle, design: .rounded).bold())
+            if let station = goal.boardingStation {
+                Text("\(goal.origin(for: station)) → \(station.name)").font(.headline).foregroundStyle(.secondary)
+                Text("이 역까지 \(FocusFormat.duration(station.remaining(at: coordinator.now))) 남았어요").font(.subheadline).foregroundStyle(.secondary)
+            }
+            ProgressView(value: goal.progress(at: coordinator.now))
+            HStack {
+                Text("전체 \(Int(goal.progress(at: coordinator.now) * 100))%")
+                Spacer()
+                Text("\(FocusFormat.duration(goal.focusedSeconds(at: coordinator.now))) 집중")
+            }.font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+        }.padding(.vertical, 12)
+    }
+    private func stationRow(_ station: Station, index: Int) -> some View {
+        let reached = station.state == .arrived || station.state == .completed
+        let current = goal.boardingStation?.id == station.id
+        return HStack(alignment: .top, spacing: 14) {
+            ZStack {
+                Circle().fill(reached || current ? Color.blue.opacity(0.12) : Color.secondary.opacity(0.08)).frame(width: 40, height: 40)
+                if reached { Image(systemName: "checkmark").foregroundStyle(.blue).fontWeight(.semibold) }
+                else { Text(String(format: "%02d", index + 1)).font(.caption.bold().monospacedDigit()).foregroundStyle(current ? .blue : .secondary) }
+            }.accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(station.name).font(.headline)
+                Text("\(FocusFormat.duration(station.focusedSeconds(at: coordinator.now))) / \(FocusFormat.duration(station.targetSeconds))")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                if current { Text(station.state == .waiting ? "출발을 기다리고 있어요" : "이어서 집중할 수 있어요").font(.caption).foregroundStyle(.blue) }
+            }
+            Spacer(minLength: 0)
+            Text(station.state.title).font(.caption.weight(.semibold)).foregroundStyle(reached ? .blue : .secondary)
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+            .accessibilityElement(children: .combine)
+    }
+    @ViewBuilder private var bottomAction: some View {
+        if coordinator.active != nil {
+            JourneyPrimaryButton(title: "진행 중인 집중으로 돌아가기", symbol: "timer") { timer = true }
+                .padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
+        } else if goal.boardingStation != nil {
+            JourneyPrimaryButton(title: "집중 준비", symbol: "play.fill") { preparing = true }
+                .accessibilityIdentifier("prepareFocus").padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
+        }
+    }
+    @ViewBuilder private var history: some View {
+        let sessions = goal.stations.flatMap(\.sessions).sorted { $0.startedAt > $1.startedAt }
+        if !sessions.isEmpty {
+            JourneyCard {
+                DisclosureGroup("집중 기록 \(sessions.count)회", isExpanded: $showHistory) {
+                    VStack(spacing: 16) {
+                        ForEach(sessions) { session in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(session.station?.name ?? "역").font(.subheadline.weight(.semibold))
+                                    Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(session.state == .cancelled ? "취소" : FocusFormat.duration(session.elapsed(at: coordinator.now))).font(.subheadline.monospacedDigit())
+                            }
+                        }
+                    }.padding(.top, 16)
+                }.font(.headline)
+            }
+        }
     }
 }

@@ -8,6 +8,7 @@ import WidgetKit
     private let context: ModelContext
     private let externalIntegration: Bool
     var active: FocusSession?
+    var lastSession: FocusSession?
     var now: Date = .now
     var lastOutcome = "진행 중인 집중이 없습니다. 여정에서 새 운행을 시작하세요."
     var errorMessage: String?
@@ -34,7 +35,9 @@ import WidgetKit
                 for goal in (try? context.fetch(FetchDescriptor<Goal>())) ?? [] { goal.reconcile(at: date) }
             }) else { return }
             active = pending.first.flatMap { $0.state.isActive ? $0 : nil }
-            publish(at: date, ending: pending.first(where: { !$0.state.isActive }))
+            let expired = pending.first.flatMap { $0.state.isActive ? nil : $0 }
+            if let expired { recordOutcome(expired) }
+            publish(at: date, ending: expired)
         } catch { errorMessage = "집중 기록을 복원하지 못했습니다: \(error.localizedDescription)" }
     }
     func depart(_ station: Station) {
@@ -48,6 +51,29 @@ import WidgetKit
             station.state = .traveling
             goal.reconcile()
         }) { publish() }
+    }
+    /// The explicit boarding action departs and starts a session in one save.
+    @discardableResult
+    func board(station: Station, duration: TimeInterval, at date: Date = .now) -> Bool {
+        guard active == nil, let goal = station.goal,
+              station.state == .waiting || station.state == .traveling,
+              (60...28800).contains(duration) else { return false }
+        let ordered = goal.orderedStations
+        guard let index = ordered.firstIndex(where: { $0.id == station.id }),
+              ordered.prefix(index).allSatisfy({ $0.state == .arrived || $0.state == .completed }) else { return false }
+        do {
+            if try context.fetch(FetchDescriptor<FocusSession>()).contains(where: { $0.state.isActive }) {
+                errorMessage = "이미 진행 중인 집중이 있습니다. 현재 운행으로 돌아가 주세요."; return false
+            }
+        } catch { errorMessage = "집중 기록을 확인하지 못했습니다: \(error.localizedDescription)"; return false }
+        let session = FocusSession(station: station, duration: duration, at: date)
+        guard save({
+            for previous in ordered.prefix(index) { previous.state = .completed }
+            station.state = .traveling
+            context.insert(session)
+        }) else { return false }
+        now = date; active = session; lastSession = nil; publish(at: date)
+        return true
     }
     func start(station: Station, duration: TimeInterval, at date: Date = .now) {
         guard active == nil, station.state == .traveling else { return }
@@ -74,9 +100,17 @@ import WidgetKit
             session.finish(at: date, cancelled: cancelled)
             session.station?.goal?.reconcile(at: date)
         }) {
-            lastOutcome = cancelled ? "이번 세션은 취소했으며 집중 시간에 포함하지 않았습니다." : "집중 기록을 저장했습니다. 다음 역으로는 직접 출발해 주세요."
+            recordOutcome(session)
             now = date; active = nil; publish(at: date, ending: session)
         }
+    }
+    private func recordOutcome(_ session: FocusSession) {
+        let cancelled = session.state == .cancelled
+        lastSession = session
+        if cancelled { lastOutcome = "이번 집중은 취소했습니다. 이전에 쌓은 기록은 그대로 남아 있어요." }
+        else if session.station?.goal?.isComplete == true { lastOutcome = "모든 역을 지나 목적지에 도착했어요. 꾸준히 이어온 집중이 여정을 완성했습니다." }
+        else if session.station?.state == .arrived { lastOutcome = "이번 역에 도착했어요. 잠시 쉬고, 준비되면 다음 역으로 직접 출발하세요." }
+        else { lastOutcome = "목적지에 한 걸음 더 가까워졌어요. 다음 집중도 이 역에서 이어갑니다." }
     }
     func tick(at date: Date = .now) {
         if active != nil { now = date }

@@ -3,77 +3,167 @@ import SwiftData
 
 struct GoalListView: View {
     @Query(sort: [SortDescriptor(\Goal.sortOrder), SortDescriptor(\Goal.createdAt)]) private var goals: [Goal]
+    @Query private var sessions: [FocusSession]
     @Environment(\.modelContext) private var context
     @Environment(FocusCoordinator.self) private var coordinator
     @State private var creating = false
     @State private var deleting: Goal?
+    @State private var editing: Goal?
+    @State private var preparing: Goal?
     @State private var showingTimer = false
+    @State private var showingInfo = false
+    private var nextGoal: Goal? { goals.first { !$0.isComplete && $0.boardingStation != nil } }
+    private var todaySeconds: Double { sessions.reduce(0) { $0 + $1.focusedSeconds(on: coordinator.now, at: coordinator.now) } }
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("Stay on Track.", systemImage: "tram.fill").font(.title2.bold()).foregroundStyle(.blue)
-                        Text("작은 역을 지나, 나의 목적지까지.").foregroundStyle(.secondary)
-                    }.padding(.vertical, 14).listRowBackground(Color.clear)
-                }
-                if coordinator.active != nil {
-                    Section {
-                        Button { showingTimer = true } label: {
-                            Label("진행 중인 집중으로 돌아가기", systemImage: "timer").fontWeight(.semibold)
-                        }.accessibilityIdentifier("activeSession")
-                    }
-                }
-                if goals.isEmpty {
-                    ContentUnavailableView("첫 여정을 시작하세요", systemImage: "point.topleft.down.to.point.bottomright.curvepath",
-                                           description: Text("목표를 역으로 나누고, 집중하는 만큼 나아가세요."))
-                        .listRowBackground(Color.clear)
-                    Button("새 목표 만들기", systemImage: "plus") { creating = true }.accessibilityIdentifier("createGoal")
-                } else {
-                    Section("나의 여정") {
-                        ForEach(goals) { goal in
-                            NavigationLink { JourneyDetailView(goal: goal) } label: {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack {
-                                        Text(goal.title).font(.headline)
-                                        Spacer()
-                                        if goal.isComplete { Image(systemName: "checkmark.seal.fill").foregroundStyle(.blue) }
-                                    }
-                                    Text(goal.currentStation.map { "\($0.name) · \($0.state.title)" } ?? "목적지 도착").font(.subheadline).foregroundStyle(.secondary)
-                                    ProgressView(value: goal.progress(at: coordinator.now))
-                                    HStack {
-                                        Text(FocusFormat.duration(goal.focusedSeconds(at: coordinator.now)))
-                                        Spacer()
-                                        Text("\(Int(goal.progress(at: coordinator.now) * 100))%")
-                                    }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                }.padding(.vertical, 8)
-                            }
-                            .swipeActions {
-                                Button("삭제", role: .destructive) {
-                                    if coordinator.active?.station?.goal?.id == goal.id { coordinator.errorMessage = "진행 중인 집중을 종료한 뒤 여정을 삭제해 주세요." }
-                                    else { deleting = goal }
-                                }
-                            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    heading
+                    if let session = coordinator.active { activeJourney(session) }
+                    else if let goal = nextGoal { nextJourney(goal) }
+                    else if goals.isEmpty { emptyState }
+                    summary
+                    if !goals.isEmpty {
+                        HStack {
+                            Text("나의 여정").font(.title3.bold())
+                            Spacer()
+                            Button("추가", systemImage: "plus") { creating = true }.font(.subheadline.weight(.semibold))
                         }
+                        ForEach(goals) { goal in goalCard(goal) }
                     }
-                }
-                if SnapshotStore.sharedURL == nil {
-                    Section {
-                        Label("위젯 데이터 공유는 App Groups 설정 후 사용할 수 있습니다.", systemImage: "square.grid.2x2")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
+                }.padding(20).padding(.bottom, 16)
             }
-            .navigationTitle("Waypoint")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("목표 추가", systemImage: "plus") { creating = true }.accessibilityIdentifier("addGoal") } }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Waypoint").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("앱 안내", systemImage: "info.circle") { showingInfo = true } }
+                ToolbarItem(placement: .topBarTrailing) { Button("목표 추가", systemImage: "plus") { creating = true }.accessibilityIdentifier("addGoal") }
+            }
             .sheet(isPresented: $creating) { GoalEditorView(goal: nil, nextOrder: goals.count) }
-            .sheet(isPresented: $showingTimer) { NavigationStack { FocusTimerView() } }
+            .sheet(item: $editing) { GoalEditorView(goal: $0) }
+            .sheet(item: $preparing) { FocusPreparationView(goal: $0) }
+            .fullScreenCover(isPresented: $showingTimer) { NavigationStack { FocusTimerView() } }
+            .sheet(isPresented: $showingInfo) { appInfo }
             .confirmationDialog("이 여정과 모든 집중 기록을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                 Button("여정 삭제", role: .destructive) {
                     if let goal = deleting, coordinator.save({ context.delete(goal) }) { coordinator.publish() }
                     deleting = nil
                 }
             }
+        }
+    }
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("STAY ON TRACK.").font(.caption.weight(.bold)).tracking(2.5).foregroundStyle(.blue)
+            Text("다음 역으로,\n한 번 더 집중.").font(.system(.largeTitle, design: .rounded).bold())
+            Text(Date.now, format: .dateTime.month(.wide).day().weekday(.wide)).font(.subheadline).foregroundStyle(.secondary)
+        }.padding(.top, 12)
+    }
+    private var emptyState: some View {
+        JourneyCard {
+            VStack(alignment: .leading, spacing: 16) {
+                Image(systemName: "tram.fill").font(.largeTitle).foregroundStyle(.blue)
+                Text("나의 첫 여정을 만들어 보세요").font(.title2.bold())
+                Text("목표 하나, 도착역 하나면 충분해요.\n집중하는 만큼 기차가 나아갑니다.").foregroundStyle(.secondary)
+                JourneyPrimaryButton(title: "첫 여정 만들기", symbol: "plus") { creating = true }.accessibilityIdentifier("createGoal")
+            }
+        }
+    }
+    private var summary: some View {
+        JourneyCard {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("오늘의 집중", systemImage: "sun.max").font(.caption).foregroundStyle(.secondary)
+                    Text(FocusFormat.duration(todaySeconds)).font(.title2.bold()).monospacedDigit()
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("도착한 역").font(.caption).foregroundStyle(.secondary)
+                    Text("\(goals.flatMap(\.stations).filter { $0.state == .arrived || $0.state == .completed }.count)개").font(.title2.bold()).monospacedDigit()
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    private func nextJourney(_ goal: Goal) -> some View {
+        JourneyCard {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack { Label("다음 여정", systemImage: "ticket.fill").foregroundStyle(.blue); Spacer(); Text("출발 준비").font(.caption).foregroundStyle(.secondary) }
+                Text(goal.title).font(.title2.bold())
+                if let station = goal.boardingStation {
+                    Text("\(goal.origin(for: station)) → \(station.name)").font(.headline)
+                    Text("도착까지 \(FocusFormat.duration(station.remaining(at: coordinator.now))) · 전체 \(Int(goal.progress(at: coordinator.now) * 100))%")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                JourneyPrimaryButton(title: "집중 준비", symbol: "play.fill") { preparing = goal }.accessibilityIdentifier("prepareFocus")
+            }
+        }
+    }
+    private func activeJourney(_ session: FocusSession) -> some View {
+        let state = coordinator.content(for: session, at: coordinator.now)
+        return Button { showingTimer = true } label: {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack { Label(state.paused ? "잠시 정차 중" : "집중 운행 중", systemImage: state.paused ? "pause.fill" : "tram.fill"); Spacer(); Image(systemName: "arrow.up.right") }
+                    .font(.subheadline.weight(.semibold))
+                Text(state.goal).font(.title2.bold())
+                HStack(alignment: .firstTextBaseline) {
+                    Text(FocusFormat.clock(state.remainingSeconds)).font(.system(.largeTitle, design: .rounded).bold()).monospacedDigit()
+                    Spacer()
+                    Text("집중으로 돌아가기").font(.subheadline)
+                }
+                Text(state.segment).font(.caption).opacity(0.8)
+            }.foregroundStyle(.white).padding(22).frame(maxWidth: .infinity, alignment: .leading)
+                .background(LinearGradient(colors: [.blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24))
+        }.buttonStyle(.plain).accessibilityIdentifier("activeSession")
+    }
+    private func goalCard(_ goal: Goal) -> some View {
+        JourneyCard {
+            VStack(alignment: .leading, spacing: 14) {
+                NavigationLink { JourneyDetailView(goal: goal) } label: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text(goal.title).font(.headline).foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: goal.isComplete ? "checkmark.seal.fill" : "chevron.right").foregroundStyle(goal.isComplete ? .blue : .secondary)
+                        }
+                        Text(goal.isComplete ? "모든 역에 도착했어요" : goal.boardingStation.map { "다음 역 · \($0.name)" } ?? "여정을 확인하세요")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        ProgressView(value: goal.progress(at: coordinator.now))
+                        HStack {
+                            Text(FocusFormat.duration(goal.focusedSeconds(at: coordinator.now)))
+                            Spacer()
+                            Text("\(Int(goal.progress(at: coordinator.now) * 100))%")
+                        }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                HStack {
+                    if !goal.isComplete {
+                        Button("집중 준비", systemImage: "play.fill") { preparing = goal }.font(.subheadline.weight(.semibold)).disabled(coordinator.active != nil)
+                    }
+                    Spacer()
+                    Menu {
+                        Button("여정 편집", systemImage: "pencil") { editing = goal }.disabled(coordinator.active?.station?.goal?.id == goal.id)
+                        Button("여정 삭제", systemImage: "trash", role: .destructive) { deleting = goal }.disabled(coordinator.active?.station?.goal?.id == goal.id)
+                    } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .accessibilityLabel("\(goal.title) 관리")
+                }
+            }
+        }
+    }
+    private var appInfo: some View {
+        NavigationStack {
+            Form {
+                Section("Stay on Track.") {
+                    Text("목표를 작은 역으로 나누고, 나에게 맞는 집중 시간을 정하세요. 역에 도착하면 잠시 쉬고 직접 다음 여정을 시작합니다.")
+                }
+                Section("화면을 잠가도 괜찮아요") {
+                    Text("집중 시간은 실제 시각으로 계산합니다. 집중 화면을 닫아도 운행은 계속되며 앱을 다시 열면 복원됩니다.")
+                }
+                Section("홈 화면 위젯") {
+                    Label(SnapshotStore.sharedURL == nil ? "데이터 공유 설정이 필요합니다" : "데이터 공유가 연결되었습니다", systemImage: "square.grid.2x2")
+                    Text("실시간 현황은 집중 시작 시 표시됩니다. 일반 위젯의 여정 기록 공유에는 앱과 위젯의 App Groups 설정이 필요합니다.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }.navigationTitle("Waypoint 안내").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { showingInfo = false } } }
         }
     }
 }

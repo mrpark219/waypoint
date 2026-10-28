@@ -31,10 +31,11 @@ struct RouteGeometry {
 struct JourneyRouteView: View {
     let goal: Goal
     var date: Date = .now
+    var compact = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         let stations = goal.orderedStations
-        let height = max(220, Double(stations.count) * 105 + 60)
+        let height = compact ? 240 : max(220, Double(stations.count) * 105 + 60)
         GeometryReader { proxy in
             let geometry = RouteGeometry(count: stations.count, size: proxy.size)
             let index = stations.firstIndex { $0.state != .completed && $0.state != .arrived } ?? max(0, stations.count - 1)
@@ -47,8 +48,10 @@ struct JourneyRouteView: View {
                     Circle().fill(station.remaining(at: date) <= 0 ? Color.blue : Color(.systemBackground))
                         .frame(width: 18, height: 18).overlay(Circle().stroke(Color.blue, lineWidth: 3))
                         .position(geometry.anchor(i + 1))
-                    Text(station.name).font(.caption.weight(.semibold)).lineLimit(2).frame(width: proxy.size.width * 0.4)
-                        .position(x: geometry.anchor(i + 1).x < proxy.size.width / 2 ? proxy.size.width * 0.64 : proxy.size.width * 0.36, y: geometry.anchor(i + 1).y)
+                    if !compact {
+                        Text(station.name).font(.caption.weight(.semibold)).lineLimit(2).frame(width: proxy.size.width * 0.4)
+                            .position(x: geometry.anchor(i + 1).x < proxy.size.width / 2 ? proxy.size.width * 0.64 : proxy.size.width * 0.36, y: geometry.anchor(i + 1).y)
+                    }
                 }
                 if !stations.isEmpty {
                     Image(systemName: "tram.fill").font(.title2).foregroundStyle(.white).padding(10)

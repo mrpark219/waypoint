@@ -110,6 +110,35 @@ struct WaypointTests {
         #expect(goal.progress() == 0)
         #expect(first.focusedSeconds() == 0)
     }
+    @Test func boardingStartsAtomicallyAndNextStationWaitsForConsent() throws {
+        let store = try container(); let context = store.mainContext
+        let (_, first, second) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(!coordinator.board(station: second, duration: 120, at: base))
+        #expect(!coordinator.board(station: first, duration: -60, at: base))
+        #expect(first.state == .waiting)
+        #expect(coordinator.board(station: first, duration: 120, at: base))
+        #expect(first.state == .traveling)
+        #expect(!coordinator.board(station: first, duration: 120, at: base))
+        #expect(try context.fetchCount(FetchDescriptor<FocusSession>()) == 1)
+        coordinator.finish(at: base.addingTimeInterval(120))
+        #expect(second.state == .waiting)
+        #expect(coordinator.lastSession?.station?.id == first.id)
+        #expect(coordinator.board(station: second, duration: 120, at: base.addingTimeInterval(180)))
+        #expect(first.state == .completed)
+        #expect(second.state == .traveling)
+    }
+    @Test func backgroundCompletionProducesArrivalReceipt() throws {
+        let store = try container(); let context = store.mainContext
+        let (_, first, _) = journey(context)
+        let session = FocusSession(station: first, duration: 120, at: base)
+        context.insert(session); try context.save()
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        coordinator.recover(at: base.addingTimeInterval(500))
+        #expect(coordinator.active == nil)
+        #expect(coordinator.lastSession?.id == session.id)
+        #expect(coordinator.lastOutcome.contains("이번 역에 도착"))
+    }
     @Test func oneActiveSessionAcrossGoals() throws {
         let store = try container(); let context = store.mainContext
         let (_, first, second) = journey(context)
