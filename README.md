@@ -145,3 +145,5 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 ## UX 개선
 
 GPT-6.1 Terra의 리뷰를 반영해 홈 대시보드, 집중 승차권과 한 번에 출발하는 흐름, 고정된 타이머 조작부, 상황별 집중 결과 화면을 추가했습니다. 시간은 프리셋이나 숫자로 설정하며, 처음에는 목표 이름만 입력해도 기본 역으로 시작할 수 있습니다. 구체적인 문제와 변경 이유는 [디자인 리뷰](Docs/DesignReview.md)에 정리했습니다.
+
+후속 논의에서는 운행 중 닫기 대신 화면 유지에 집중하도록 바꾸고, 실제 세션 진행률로 Live Activity의 표시 의미를 통일했습니다. 새 앱 아이콘을 적용했습니다. 자유 집중·플랜·여러 태그·일/주/월 통계의 다음 구현 방향은 [기능 정리](Docs/ProductDirection.md)에 있습니다. Dynamic Island 시스템 캡처의 검은 영역 문제는 아직 실제 콘텐츠 표시 검증이 완료되지 않았으므로 [검증 결과](Docs/DesignReview.md)를 확인해 주세요.
