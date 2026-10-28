@@ -1,43 +1,36 @@
-//
-//  WaypointUITests.swift
-//  WaypointUITests
-//
-//  Created by SungHwan Park on 2026-10-28.
-//
-
 import XCTest
 
 final class WaypointUITests: XCTestCase {
-
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
+    @MainActor func testCreateJourneyAndStartFocus() throws {
         continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
-    }
-
-    @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
         let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing"]
         app.launch()
-
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
-    }
-
-    @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
-        }
+        XCTAssertTrue(app.buttons["createGoal"].waitForExistence(timeout: 10))
+        app.buttons["createGoal"].tap()
+        let title = app.textFields["goalTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap(); title.typeText("My journey")
+        let station = app.textFields["stationName"]
+        station.tap(); station.typeText("First station")
+        app.buttons["saveGoal"].tap()
+        XCTAssertTrue(app.staticTexts["My journey"].waitForExistence(timeout: 5))
+        app.staticTexts["My journey"].tap()
+        let depart = app.buttons["이 역으로 출발"]
+        if !depart.isHittable { app.swipeUp() }
+        XCTAssertTrue(depart.waitForExistence(timeout: 5)); depart.tap()
+        let journeyScreenshot = XCTAttachment(screenshot: app.screenshot())
+        journeyScreenshot.name = "여정 상세"; journeyScreenshot.lifetime = .keepAlways; add(journeyScreenshot)
+        app.buttons["집중 운행 시작"].tap()
+        XCTAssertTrue(app.buttons["일시정지"].waitForExistence(timeout: 5))
+        if !app.buttons["일시정지"].isHittable { app.swipeUp() }
+        app.buttons["일시정지"].tap()
+        XCTAssertTrue(app.buttons["다시 출발"].waitForExistence(timeout: 5))
+        let focusScreenshot = XCTAttachment(screenshot: app.screenshot())
+        focusScreenshot.name = "집중 타이머"; focusScreenshot.lifetime = .keepAlways; add(focusScreenshot)
+        app.buttons["다시 출발"].tap()
+        app.buttons["집중 종료"].tap()
+        app.buttons["현재까지 기록하고 종료"].tap()
+        XCTAssertTrue(app.staticTexts["운행을 마쳤습니다"].waitForExistence(timeout: 5))
     }
 }

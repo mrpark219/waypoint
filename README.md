@@ -1,0 +1,143 @@
+# Waypoint
+
+**Stay on Track.** 목표를 역으로 나누고, 집중하는 만큼 목적지에 가까워지는 iPhone 앱.
+
+## 환경 및 실행
+
+- iOS 18 이상, iPhone 전용. Swift 6 / SwiftUI / SwiftData.
+- 외부 패키지, 로그인, 결제, 서버, iCloud 동기화 없음.
+- `Waypoint.xcodeproj`를 열고 공유 스킴 `Waypoint`를 선택합니다.
+- 실기기 실행은 앱과 `WaypointWidgets` 양쪽에 자신의 Team 및 고유한 Bundle Identifier를 설정해야 합니다. 위젯 Bundle Identifier는 앱 식별자에 `.widgets`를 붙입니다.
+- `NSSupportsLiveActivities`, Widget Extension 임베딩, `waypoint://focus/...` URL Scheme은 구성되어 있습니다.
+- 기본 빌드에는 App Groups entitlement가 없습니다. 무료 Personal Team의 공유 컨테이너 제약을 우회하지 않습니다.
+
+## 구현 기능
+
+- 여러 목표의 생성·편집·삭제, 역 추가·수정·삭제·순서 변경, 역별 목표 시간(1~480분).
+- 빈 상태 화면, 목표·역별 진행률, 집중 기록, 라이트/다크 모드 및 기본 시스템 글꼴.
+- 출발·일시정지·재개·기록 후 종료·기록 없이 취소, 세션 자동 완료 및 재실행 복원.
+- SwiftUI cubic Bézier 경로와 동일한 좌표 계산으로 움직이는 기차, 완료 구간 강조, Reduce Motion 지원.
+- ActivityKit 시작·정차·재개·종료, Dynamic Island의 compact/minimal/expanded 레이아웃, 잠금 화면과 StandBy 전체 화면 레이아웃.
+- 소형·중형 여정 위젯과 소형 오늘의 집중 위젯. 소형 위젯은 시스템의 StandBy 위젯 선택 화면에서도 사용할 수 있습니다.
+- App Groups 사용 가능 시 위젯용 JSON 스냅샷을 원자적으로 공유합니다. 위젯은 SwiftData 저장소를 직접 열지 않습니다.
+
+## 폴더 구조
+
+```text
+Waypoint/
+  App/              앱 진입점, 저장소 오류 화면, 생명주기 및 딥링크
+  Models/           Goal, Station, FocusSession
+  Core/             집중 코디네이터, 노선 기하학과 공용 노선 View
+  Features/         목표 목록·편집·여정 상세·집중 타이머
+  Item.swift        이전 템플릿 저장소와의 호환을 위해 유지
+Shared/             ActivityAttributes, 위젯 스냅샷, 공유 저장·읽기, 시간 표시
+WaypointWidgets/    홈 화면·StandBy 위젯 및 Live Activity
+Configuration/      URL Scheme, 선택적 App Groups 구성
+WaypointTests/      시간·관계·저장·진행률·기하학·공유 데이터 검증
+WaypointUITests/    실제 목표 생성 → 출발 → 집중 → 일시정지 → 재개 → 종료
+```
+
+## 데이터와 진행 규칙
+
+`Goal → Station → FocusSession` 관계이며 부모 삭제는 자식으로 cascade됩니다. 각 모델에 UUID가 있고 역의 정렬 순서를 저장합니다. 목표 시간과 실제 집중 시간을 별도로 유지합니다. 구 모델 `Item`은 삭제하지 않아 기존 템플릿 데이터를 파괴하지 않습니다.
+
+역 상태는 대기 → 진행 중 → 도착 → 완료입니다. 역의 유효 누적 시간이 목표에 도달하면 도착하며, 다음 역으로 직접 출발할 때 이전 역이 완료됩니다. 마지막 역 도착 시 목표는 완료 상태가 됩니다. 목표를 편집하면 기록을 유지한 역의 새 시간·순서에 맞춰 역 상태를 다시 정리하며, 미달 역은 수동 출발을 기다립니다. 집중 중인 목표 편집·삭제는 잠급니다.
+
+진행률은 `역별 min(실제 집중 시간, 목표 시간)의 합 / 전체 목표 시간`입니다. 초과 시간은 해당 역의 실제 집중 기록에 보존되고 다음 역으로 이월되지 않습니다. 세션 시간을 현재 역의 남은 시간보다 길게 설정하면 초과 집중을 기록할 수 있습니다.
+
+## 타이머와 복구 정책
+
+1. 시작 시 `startedAt`, `activeSince`, `plannedSeconds`를 즉시 저장합니다.
+2. 현재 시간은 `accumulatedSeconds + now - activeSince`로 계산합니다. 1초 주기는 화면 갱신과 완료 감지용이며 초를 더해 기록하지 않습니다.
+3. 일시정지 시 실제 집중 구간을 저장하고 `activeSince`를 비웁니다. 재개 시 새로운 구간을 시작합니다.
+4. 종료된 세션은 변경하지 않아 반복 완료 호출로 누적 시간이 중복되지 않습니다. 취소 세션은 진행률과 오늘 집계에서 제외됩니다.
+5. 집중 구간을 날짜 경계와 교차 계산하므로 자정을 넘긴 세션과 일시정지 구간을 정확하게 구분합니다.
+6. 앱 종료/강제 종료 중에도 마지막 저장 상태가 실행 중이면 **설정한 세션 종료 시각까지 집중이 계속된 것으로 취급**합니다. 일시정지는 그대로 유지합니다. 재실행 시 만료된 세션을 정확한 예약 종료 시각으로 완료 처리합니다.
+7. 동시에 하나의 세션만 허용합니다. 복원 중 충돌 기록이 발견되면 가장 먼저 시작한 세션을 유지하고 나머지는 취소합니다.
+8. 저장 실패는 rollback 후 사용자에게 알립니다. 저장소 초기화 실패 시 기존 데이터를 삭제하거나 임시 저장소로 바꾸지 않습니다.
+
+백그라운드에서 앱 코드가 매초 실행되거나 예약 시각에 실행될 것을 가정하지 않습니다. 활성 앱은 주기적으로 완료를 감지하고, 백그라운드/강제 종료 상태의 저장 확정과 다음 역 상태 반영은 복귀 시 이루어집니다.
+
+## Live Activity · Dynamic Island · StandBy
+
+공유 `FocusAttributes.ContentState`는 Codable/Hashable/Sendable이며, 목표·구간·역·남은 시간·시작/종료 날짜·정차/종료 상태·진행률을 전달합니다. ActivityKit 객체는 동시성 작업 안에서 처리하고 전환을 직렬화하여 빠른 정차·재개·종료 호출이 뒤바뀌지 않게 합니다.
+
+- 날짜 범위 기반 `Text(timerInterval:)`과 `ProgressView(timerInterval:)`을 사용합니다. 매초 ActivityKit 업데이트를 호출하지 않습니다.
+- 상태 변화와 앱 복귀 시 동기화하고, 종료 시 최종 상태를 보낸 뒤 60초 후 제거하도록 요청합니다.
+- 예약 종료를 `staleDate`로 전달합니다. 앱이 정지된 동안 시스템이 stale 상태를 표시하면 시간을 종료한 것으로 안내하며, 기록은 앱 복귀 시 확정합니다.
+- `isActivityFullscreen`으로 StandBy 전체 화면에 큰 타이머와 여정 정보를 배치합니다.
+- 시스템이 Live Activity 노출, 수명, StandBy 실행 여부를 관리합니다. 앱에서 강제 실행하거나 무기한 유지하지 않습니다. 세션은 최대 8시간이며 오래 일시정지하면 Live Activity 수명이 먼저 끝날 수 있습니다.
+- Live Activity 탭은 현재 집중 화면으로 이동합니다. 실시간 현황 비허용 및 시작 실패는 집중 화면에 안내합니다.
+- 위젯은 최근 스냅샷과 기준 시각을 표시하며 매초 갱신하지 않습니다. 앱의 데이터 변경/생명주기 시 스냅샷을 갱신하고 재로드를 요청합니다. 일반 위젯 Timeline은 30분 이후 재로드 및 자정 초기화 항목을 제공합니다. 실제 갱신 시점은 시스템이 결정합니다.
+
+공식 참고: [Live Activities](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities), [StandBy 전체 화면 환경값](https://developer.apple.com/documentation/swiftui/environmentvalues/isactivityfullscreen).
+
+## App Groups와 무료 계정 제한
+
+Apple은 멤버십과 프로비저닝에 따라 Capability를 제한합니다. App Groups는 무료 Personal Team에서 사용할 수 없는 기능으로 취급하며, 이 프로젝트는 기본적으로 이를 활성화하지 않습니다. 실제 선택한 팀의 권한과 프로파일은 Xcode에서 확인해야 합니다.
+
+App Groups를 사용할 수 없으면 앱 본체와 로컬 ActivityKit 구성은 그대로 유지되지만 **일반 위젯은 앱의 목표 데이터를 공유할 수 없습니다.** 위젯에 설정 필요 상태를 표시하고, 가짜 데이터나 비공식 공유 경로로 대체하지 않습니다. 대안은 앱 안의 여정 화면·Live Activity를 사용하거나, App Groups 사용 가능한 멤버십으로 전환하는 것입니다.
+
+사용 가능한 팀에서는 다음을 설정합니다.
+
+1. Developer 계정에서 고유한 App Group을 등록하고 앱 및 위젯 App ID 양쪽에 할당합니다.
+2. `Configuration/AppGroups.xcconfig`의 `WAYPOINT_APP_GROUP_ID`를 등록한 ID로 바꿉니다.
+3. Xcode 프로젝트 Info → Configurations에서 **앱과 위젯 타깃의 Debug/Release** Base Configuration을 `AppGroups.xcconfig`로 지정합니다. 테스트 타깃에는 지정하지 않습니다.
+4. 두 타깃의 Signing & Capabilities에 같은 App Group이 나타나고 프로파일에 포함되는지 확인합니다. 이 설정은 `CODE_SIGN_ENTITLEMENTS`와 공유 ID Info.plist 값을 양쪽에 전달합니다.
+5. 앱을 실행해 목표를 저장한 뒤 위젯을 추가하고 공유 데이터를 확인합니다.
+
+서명 자산을 임의로 생성하거나 계정 Capability를 변경하지 않습니다.
+공식 참고: [지원 Capability](https://developer.apple.com/help/account/reference/supported-capabilities-ios), [App Groups 설정](https://developer.apple.com/documentation/xcode/configuring-app-groups).
+
+## 검증 명령
+
+터미널 기본 도구 경로를 변경하지 않고 Xcode를 명령에만 지정합니다.
+
+```sh
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
+  -project Waypoint.xcodeproj -scheme Waypoint -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath /tmp/WaypointBuild CODE_SIGNING_ALLOWED=NO build
+
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
+  -project Waypoint.xcodeproj -scheme Waypoint \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.0' \
+  -derivedDataPath /tmp/WaypointBuild CODE_SIGNING_ALLOWED=NO test
+```
+
+테스트는 in-memory 저장소 및 별도의 임시 디스크 저장소를 사용합니다. UI 테스트의 `-ui-testing` 인자는 메모리 저장소를 쓰고 ActivityKit/위젯 외부 연동을 비활성화하므로 개인 기록을 수정하지 않습니다. 이 인자는 일반 실행에는 넣지 마세요.
+
+## 실기기에서 확인할 항목
+
+- iPhone 17 Pro에서 기본·큰 글씨·VoiceOver·다크 모드·동작 줄이기의 레이아웃.
+- 1분 세션의 잠금·백그라운드·강제 종료·재실행·일시정지 복원, 자정 경과 기록.
+- Dynamic Island compact/minimal/expanded, 잠금 화면, 비허용 상태, 탭 후 집중 화면 이동.
+- 충전 중 가로 거치 StandBy의 전체 화면 Live Activity 및 일반 위젯.
+- App Groups 설정 가능한 계정에서 앱/위젯 실제 공유, 삭제·수정 후 갱신, 공유 파일 읽기 실패 안내.
+- 앱과 확장 모두의 실기기 프로파일·서명. 시뮬레이터 성공은 실기기 서명/Capability 성공을 뜻하지 않습니다.
+- iOS 18 런타임은 로컬에 설치되어 있지 않아 최소 지원 버전의 실제 실행도 별도로 확인해야 합니다.
+
+## 이후 개선
+
+실기기 피드백을 바탕으로 접근성과 StandBy 시각화를 다듬고, 앱 아이콘·String Catalog 지역화·정식 스키마 마이그레이션 계획·대량 역 편집을 확장할 수 있습니다. App Intents로 외부에서 세션을 제어하는 기능은 현재 범위에 포함하지 않았습니다.
+
+## 이번 구현의 검증 결과 (2026-10-28)
+
+| 항목 | 결과 |
+| --- | --- |
+| Xcode | 27.1 (27A9275) |
+| 앱/위젯 최소 버전 | iOS 18.0, iPhone 전용, Swift 6 |
+| Debug 및 Release Simulator 빌드 | 성공, Widget Extension 임베딩 확인 |
+| 테스트 환경 | iPhone 17 / iOS 27.0 Simulator |
+| Swift Testing | 17개 통과 |
+| UI 테스트 | 1개 통과: 목표 생성부터 집중 종료까지 |
+| UI 확인 | 테스트 스크린샷에서 여정 상세·정차 타이머 레이아웃 확인 |
+| 실기기 서명 빌드 | 실패: 앱과 위젯의 iOS App Development 프로파일 없음 |
+| App Groups | 기본 비활성, 실제 계정 Capability 및 기기 공유 미검증 |
+| iOS 18 / iPhone 17 Pro | 해당 런타임·기기가 없어 실행 미검증 |
+
+테스트는 날짜 경과·반복 정차/재개·자동 종료·취소·중복 세션·초과 집중·수동 다음 역 출발·역 편집과 정렬·cascade 삭제·디스크 복원·자정 집계·Activity 상태 직렬화·스냅샷 손상·곡선 좌표 및 복원 후 취소 회귀를 포함합니다.
+
+최종 결과 파일은 `/private/tmp/WaypointTests-complete.xcresult`, 빌드 로그는 `/private/tmp/WaypointRelease-complete.log`입니다. 임시 산출물은 Git에 포함하지 않습니다.
+
+검토한 경고: App Intents 미사용으로 인한 메타데이터 추출 생략 메시지는 초기 검증에서 발생했으며 해당 기능을 추가하지 않아도 빌드는 가능합니다. Xcode/Simulator의 SDK 빌드 번호 파싱(`invalidDigitCount`), debugger version, 접근성 런타임 중복 클래스 진단도 관찰됐으나 최종 테스트는 성공했습니다. 시스템 런타임 파일은 수정하지 않았습니다.
