@@ -11,6 +11,7 @@ struct FocusTimerView: View {
     @State private var repeatMinutes = 25
     @AppStorage("keepFocusScreenAwake") private var keepScreenAwake = true
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .largeTitle) private var clockSize = 64.0
 
     var body: some View {
@@ -38,7 +39,8 @@ struct FocusTimerView: View {
 
                         }
                         sessionTimetable(session)
-                        FocusSegmentView(progress: progress, paused: session.state == .paused)
+                        FocusWindowView(progress: progress, paused: session.state == .paused,
+                                        elapsed: session.elapsed(at: timeline.date), date: timeline.date)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("이번 집중 진행률")
                             .accessibilityValue("\(Int(progress * 100))퍼센트")
@@ -95,28 +97,29 @@ struct FocusTimerView: View {
             .background(Color(.systemBackground))
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let session = coordinator.active {
-                    VStack(spacing: 10) {
-                        Button(session.state == .paused ? "계속" : "일시정지", systemImage: session.state == .paused ? "play.fill" : "pause.fill") {
-                            if session.state == .paused { coordinator.resume() } else { coordinator.pause() }
+                    Group {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            VStack(spacing: 8) {
+                                pauseControl(session)
+                                extendControl(session)
+                                finishControl
+                            }
+                        } else {
+                            HStack(spacing: 8) {
+                                extendControl(session)
+                                pauseControl(session)
+                                finishControl
+                            }
                         }
-                        .buttonStyle(.borderedProminent).foregroundStyle(Color(.systemBackground)).controlSize(.large)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier(session.state == .paused ? "resumeFocus" : "pauseFocus")
-                        HStack(spacing: 24) {
-                            Menu {
-                                ForEach([5, 10, 25], id: \.self) { minutes in
-                                    Button("이번 집중에 \(minutes)분 추가") { _ = coordinator.extendActive(minutes: minutes) }
-                                        .disabled(session.plannedSeconds + Double(minutes) * 60 > 28800)
-                                }
-                            } label: { Label("시간 추가", systemImage: "plus.circle") }
-                                .accessibilityIdentifier("extendFocus")
-                            Button("집중 종료", role: .destructive) { ending = true }
-                                .accessibilityIdentifier("finishFocus")
-                        }.font(.subheadline)
                     }
-                    .padding(.horizontal, 24).padding(.vertical, 12)
+                    .padding(10)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 28))
+                    .overlay(RoundedRectangle(cornerRadius: 28).stroke(Color.primary.opacity(0.06), lineWidth: 1))
+                    .frame(maxWidth: 520)
+                    .padding(.horizontal, 20).padding(.vertical, 12)
                     .frame(maxWidth: .infinity)
-                    .background(.regularMaterial)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("집중 제어")
                 }
             }
             .onChange(of: timeline.date) { _, date in coordinator.tick(at: date) }
@@ -162,6 +165,56 @@ struct FocusTimerView: View {
             Button("기록 취소", role: .destructive) { coordinator.finish(cancelled: true) }
         }
     }
+    private func pauseControl(_ session: FocusSession) -> some View {
+        Button {
+            if session.state == .paused { coordinator.resume() } else { coordinator.pause() }
+        } label: {
+            controlLabel(session.state == .paused ? "계속" : "일시정지",
+                         symbol: session.state == .paused ? "play.fill" : "pause.fill")
+                .foregroundStyle(Color(.systemBackground))
+                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(session.state == .paused ? "resumeFocus" : "pauseFocus")
+        .transaction { $0.animation = nil; $0.disablesAnimations = true }
+    }
+    private func extendControl(_ session: FocusSession) -> some View {
+        Menu {
+            ForEach([5, 10, 25], id: \.self) { minutes in
+                Button("이번 집중에 \(minutes)분 추가") { _ = coordinator.extendActive(minutes: minutes) }
+                    .disabled(session.plannedSeconds + Double(minutes) * 60 > 28800)
+            }
+        } label: {
+            controlLabel("시간 추가", symbol: "plus")
+                .foregroundStyle(Color.primary)
+        }
+        .accessibilityIdentifier("extendFocus")
+    }
+    private var finishControl: some View {
+        Button { ending = true } label: {
+            controlLabel("종료", symbol: "stop.fill")
+                .foregroundStyle(Color.primary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("집중 종료")
+        .accessibilityIdentifier("finishFocus")
+    }
+    private func controlLabel(_ title: String, symbol: String) -> some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                Label(title, systemImage: symbol)
+                    .font(.body.weight(.medium))
+                    .padding(.horizontal, 12).padding(.vertical, 12)
+            } else {
+                VStack(spacing: 8) {
+                    Image(systemName: symbol).font(.system(size: 19, weight: .semibold))
+                    Text(title).font(.subheadline.weight(.medium)).fixedSize()
+                }.padding(.vertical, 14)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .contentShape(RoundedRectangle(cornerRadius: 20))
+    }
     private func sessionTimetable(_ session: FocusSession) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 16) { departureTime(session); Spacer(minLength: 8); endTime(session) }
@@ -191,41 +244,4 @@ struct FocusTimerView: View {
         UIApplication.shared.isIdleTimerDisabled = keepScreenAwake && coordinator.active != nil && scenePhase == .active
     }
 
-}
-
-/// A quiet, bounded illustration of this session rather than the entire journey.
-private struct FocusSegmentView: View {
-    var progress: Double
-    var paused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = proxy.size.height
-            let start = CGPoint(x: width * 0.12, y: height * 0.72)
-            let end = CGPoint(x: width * 0.88, y: height * 0.34)
-            let control1 = CGPoint(x: width * 0.42, y: height * 0.72)
-            let control2 = CGPoint(x: width * 0.58, y: height * 0.34)
-            let t = min(1, max(0, progress))
-            let curve = RailCurve(start: start, control1: control1, control2: control2, end: end)
-            let train = curve.point(at: t)
-            ZStack {
-                Color(.secondarySystemBackground)
-                curve.sleepers(halfWidth: 10, count: 14).stroke(Color.primary.opacity(0.08), lineWidth: 2)
-                ForEach([-1.0, 1.0], id: \.self) { side in
-                    curve.railPath(offset: side * 6).stroke(Color.primary.opacity(0.12), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    curve.railPath(offset: side * 6, through: t).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                }
-                Circle().fill(Color.secondary.opacity(0.4)).frame(width: 10, height: 10).position(start)
-                Circle().fill(Color.accentColor).frame(width: 12, height: 12).position(end)
-                Image(systemName: paused ? "pause.fill" : "tram.fill")
-                    .font(.body.weight(.bold)).foregroundStyle(.white).padding(10)
-                    .background(Color.accentColor, in: Circle()).position(train)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: t)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 22))
-        }
-        .frame(height: 136)
-    }
 }
