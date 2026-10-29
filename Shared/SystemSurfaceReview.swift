@@ -20,7 +20,7 @@ struct SystemSurfaceReview: View {
     var body: some View {
         ZStack {
             if surface == "standby" {
-                LinearGradient(colors: [Color(red: 0.11, green: 0.18, blue: 0.16), Color(red: 0.025, green: 0.05, blue: 0.044)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+                LinearGradient(colors: [WaypointStyle.standbyBackground, Color(red: 0.02, green: 0.035, blue: 0.065)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
             } else { Color(.systemBackground).ignoresSafeArea() }
             if surface == "standby" {
                 GeometryReader { geometry in

@@ -55,7 +55,7 @@ struct LiveStatusSymbol: View {
     var stale = false
     var body: some View {
         let phase = state.phase(stale: stale)
-        Image(systemName: phase.symbol).foregroundStyle(darkSurface ? WaypointStyle.mint : WaypointStyle.green)
+        Image(systemName: phase.symbol).foregroundStyle(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
             .accessibilityLabel(phase.title)
     }
 }
@@ -65,7 +65,7 @@ struct LiveStatusLabel: View {
     var stale = false
     var body: some View {
         Label { Text(state.phase(stale: stale).title) } icon: { LiveStatusSymbol(darkSurface: darkSurface, state: state, stale: stale) }
-            .foregroundStyle(darkSurface ? WaypointStyle.mint : WaypointStyle.green)
+            .foregroundStyle(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
     }
 }
 struct LiveCountdown: View {
@@ -104,9 +104,9 @@ struct LiveSessionProgress: View {
             }.font(.caption2).foregroundStyle(darkSurface ? Color.white.opacity(0.7) : Color.secondary)
             if phase == .running {
                 ProgressView(timerInterval: state.timerRange, countsDown: false)
-                    .labelsHidden().tint(darkSurface ? WaypointStyle.mint : WaypointStyle.green)
+                    .labelsHidden().tint(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
             } else {
-                ProgressView(value: phase == .expired ? 1 : phase == .cancelled ? 0 : state.savedSessionProgress).tint(darkSurface ? WaypointStyle.mint : WaypointStyle.green)
+                ProgressView(value: phase == .expired ? 1 : phase == .cancelled ? 0 : state.savedSessionProgress).tint(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
             }
         }.accessibilityElement(children: .combine)
     }

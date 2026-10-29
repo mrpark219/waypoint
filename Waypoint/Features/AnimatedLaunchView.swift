@@ -35,7 +35,7 @@ struct AnimatedLaunchView: View {
             }
             withAnimation(.easeInOut(duration: 0.6)) { rails = 1 }
             for index in sleepers.indices {
-                withAnimation(.easeOut(duration: 0.18).delay(0.48 + Double(index) * 0.09)) { sleepers[index] = 1 }
+                withAnimation(.easeOut(duration: 0.18).delay(0.48 + Double(sleepers.count - 1 - index) * 0.09)) { sleepers[index] = 1 }
             }
             do { try await Task.sleep(for: .milliseconds(1200)) }
             catch { return }
@@ -53,10 +53,10 @@ struct LaunchRailArtwork: View {
     let rails: Double
     let sleepers: [Double]
     private let bars: [(CGFloat, CGFloat, CGFloat)] = [(51, 61, 84), (47, 65, 98), (40, 72, 115), (31, 81, 135), (20, 92, 151)]
-    private let ink = Color(red: 248 / 255, green: 247 / 255, blue: 243 / 255)
+    private let ink = Color.white
     var body: some View {
         ZStack {
-            Color(red: 37 / 255, green: 39 / 255, blue: 37 / 255)
+            WaypointStyle.accent
             ForEach(0..<2) { side in
                 LaunchRail(side: side).trim(from: 0, to: min(1, max(0, rails)))
                     .stroke(ink, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
@@ -91,7 +91,7 @@ struct LaunchAnimationReview: View {
             Text("철로가 이어지는 시작").font(.headline)
             HStack(spacing: 8) {
                 LaunchRailArtwork(rails: 0, sleepers: [0, 0, 0, 0, 0])
-                LaunchRailArtwork(rails: 1, sleepers: [1, 1, 0, 0, 0])
+                LaunchRailArtwork(rails: 1, sleepers: [0, 0, 0, 1, 1])
                 LaunchRailArtwork(rails: 1, sleepers: [1, 1, 1, 1, 1])
             }.frame(height: 160)
             Text("차창 → 두 레일 → 가로 침목").font(.footnote)

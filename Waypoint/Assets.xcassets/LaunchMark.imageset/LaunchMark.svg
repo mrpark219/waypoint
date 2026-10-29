@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="112" height="160" viewBox="0 0 112 160">
   <defs><clipPath id="window"><rect width="112" height="160" rx="32"/></clipPath></defs>
   <g clip-path="url(#window)">
-    <rect width="112" height="160" rx="32" fill="#252725"/>
-    <g fill="none" stroke="#F8F7F3" stroke-linecap="round">
+    <rect width="112" height="160" rx="32" fill="#1677D2"/>
+    <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
       <path d="M52 67 C48 94 29 135 8 160 M60 67 C64 94 83 135 104 160" stroke-width="3.5"/>
       <path d="M51 84 H61 M47 98 H65 M40 115 H72 M31 135 H81 M20 151 H92" stroke-width="3"/>
     </g>

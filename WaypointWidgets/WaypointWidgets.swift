@@ -113,7 +113,7 @@ struct FocusLiveActivity: Widget {
                 LiveStatusSymbol(state: context.state, stale: context.isStale)
             }
             .widgetURL(URL(string: "waypoint://focus/\(context.attributes.sessionID.uuidString)"))
-            .keylineTint(WaypointStyle.mint)
+            .keylineTint(WaypointStyle.accentOnDark)
         }
     }
 }
