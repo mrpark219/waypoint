@@ -86,6 +86,7 @@ struct FocusPreparationView: View {
     @State private var minutes = 25
     @State private var initialized = false
     @State private var tags: [String] = []
+    @State private var useRemaining = true
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -103,9 +104,15 @@ struct FocusPreparationView: View {
                         TagSelectionButton(tags: $tags)
                         VStack(alignment: .leading, spacing: 12) {
                             Text("시간").font(.headline)
-                            FocusDurationPicker(minutes: $minutes, remainingMinutes: revisiting ? nil : min(480, max(1, Int(ceil(station.remaining() / 60)))))
+                            if !revisiting {
+                                Button { useRemaining = true } label: {
+                                    Label("남은 시간 \(FocusFormat.clock(station.remaining()))", systemImage: useRemaining ? "checkmark.circle.fill" : "circle")
+                                        .font(.subheadline.weight(.medium)).frame(minHeight: 44)
+                                }.accessibilityIdentifier("useRemainingTime")
+                            }
+                            FocusDurationPicker(minutes: Binding(get: { minutes }, set: { minutes = $0; useRemaining = false }))
                             if (1...480).contains(minutes) {
-                                JourneyTimetableView(minutes: minutes)
+                                JourneyTimetableView(seconds: useRemaining && !revisiting ? station.remaining() : Double(minutes) * 60)
                             }
                             if !(1...480).contains(minutes) { Text("1~480분으로 설정해 주세요.").font(.footnote).foregroundStyle(.red) }
                         }
@@ -118,7 +125,10 @@ struct FocusPreparationView: View {
             .safeAreaInset(edge: .bottom) {
                 if let station = selectedStation {
                     JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
-                        if coordinator.board(station: station, duration: Double(minutes) * 60, revisiting: revisiting, tags: tags) {
+                        let started = useRemaining && !revisiting
+                            ? coordinator.boardRemaining(station: station, tags: tags)
+                            : coordinator.board(station: station, duration: Double(minutes) * 60, revisiting: revisiting, tags: tags)
+                        if started {
                             onStarted(); dismiss()
                         }
                     }.accessibilityIdentifier("startFocus")
@@ -129,7 +139,7 @@ struct FocusPreparationView: View {
             .onAppear {
                 guard !initialized else { return }; initialized = true
                 tags = goal.tags
-                minutes = revisiting ? 25 : min(25, max(1, Int(ceil((selectedStation?.remaining() ?? 1500) / 60))))
+                minutes = revisiting ? 25 : min(480, max(1, Int(ceil((selectedStation?.remaining() ?? 1500) / 60))))
             }
             .alert("출발하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
                 Button("확인") { coordinator.errorMessage = nil }
@@ -140,8 +150,8 @@ struct FocusPreparationView: View {
 
 /// A session timetable: the time of this focus session, not the completion time of a long-term goal.
 private struct JourneyTimetableView: View {
-    let minutes: Int
-    private var end: Date { Date.now.addingTimeInterval(Double(minutes) * 60) }
+    let seconds: TimeInterval
+    private var end: Date { Date.now.addingTimeInterval(seconds) }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("예정").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -149,13 +159,13 @@ private struct JourneyTimetableView: View {
                 HStack(alignment: .top, spacing: 16) {
                     entry("시작", value: "지금")
                     Spacer(minLength: 4)
-                    entry("집중", value: "\(minutes)분")
+                    entry("집중", value: FocusFormat.clock(seconds))
                     Spacer(minLength: 4)
                     entry("종료", value: end.formatted(date: .omitted, time: .shortened))
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     entry("시작", value: "지금")
-                    entry("집중", value: "\(minutes)분")
+                    entry("집중", value: FocusFormat.clock(seconds))
                     entry("종료", value: end.formatted(date: .omitted, time: .shortened))
                 }
             }

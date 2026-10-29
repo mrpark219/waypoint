@@ -123,7 +123,7 @@ struct FocusSpan: Codable {
         self.goalTitle = station?.goal?.title ?? ""
         self.stationTitle = station?.name ?? ""
         self.tags = station?.goal?.tags ?? []
-        self.plannedSeconds = min(8 * 3600, max(60, duration))
+        self.plannedSeconds = min(8 * 3600, max(station == nil ? 60 : 0.001, duration))
         self.startedAt = date
         self.activeSince = date
     }

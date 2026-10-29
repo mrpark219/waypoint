@@ -62,46 +62,87 @@ struct RouteGeometry {
     }
 }
 
+/// Gap length follows time; a minimum keeps short stages and multiline names legible.
+enum RouteDistance {
+    static func seconds(for station: Station, at date: Date) -> Double {
+        station.completedEarly ? station.focusedSeconds(at: date) : station.targetSeconds
+    }
+    static func gap(seconds: Double, compact: Bool) -> Double {
+        max(24, max(0, seconds) / 60 * (compact ? 2 : 3))
+    }
+}
+
+private struct RouteStopAnchors: PreferenceKey {
+    static let defaultValue: [Int: Anchor<CGPoint>] = [:]
+    static func reduce(value: inout [Int: Anchor<CGPoint>], nextValue: () -> [Int: Anchor<CGPoint>]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
 struct JourneyRouteView: View {
     let goal: Goal
     var date: Date = .now
     var compact = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         let stations = goal.orderedStations
-        let height = compact ? 240 : max(220, Double(stations.count) * 105 + 60)
-        GeometryReader { proxy in
-            let geometry = RouteGeometry(count: stations.count, size: proxy.size)
-            let index = stations.firstIndex { $0.state != .completed && $0.state != .arrived } ?? max(0, stations.count - 1)
-            let fraction = stations.indices.contains(index) ? stations[index].progress(at: date) : 0
-            ZStack {
-                ForEach(Array(stations.enumerated()), id: \.element.id) { i, station in
-                    let curve = geometry.curve(i)
-                    let progress = station.progress(at: date)
-                    curve.sleepers(halfWidth: 7, count: compact ? 5 : 9)
-                        .stroke(Color.secondary.opacity(0.16), lineWidth: 2)
-                    ForEach([-1.0, 1.0], id: \.self) { side in
-                        curve.railPath(offset: side * 4).stroke(Color.secondary.opacity(0.24), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        curve.railPath(offset: side * 4, through: progress).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    }
-                    Circle().fill(progress >= 1 ? Color.accentColor : Color(.systemBackground))
-                        .frame(width: 18, height: 18).overlay(Circle().stroke(Color.accentColor, lineWidth: 3))
-                        .position(geometry.anchor(i + 1))
-                    if !compact {
-                        Text(station.name).font(.caption.weight(.semibold)).lineLimit(2).frame(width: proxy.size.width * 0.4)
-                            .position(x: geometry.anchor(i + 1).x < proxy.size.width / 2 ? proxy.size.width * 0.64 : proxy.size.width * 0.36, y: geometry.anchor(i + 1).y)
-                    }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 16) {
+                stopAnchor(0)
+                Text("출발").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(Array(stations.enumerated()), id: \.element.id) { index, station in
+                Color.clear.frame(height: RouteDistance.gap(seconds: RouteDistance.seconds(for: station, at: date), compact: compact))
+                    .accessibilityHidden(true)
+                HStack(alignment: .center, spacing: 16) {
+                    stopAnchor(index + 1)
+                    VStack(alignment: .leading, spacing: 6) {
+                        KoreanText(station.name, style: .subheadline, weight: .semibold)
+                        Text(station.completedEarly
+                             ? "실제 \(FocusFormat.duration(station.focusedSeconds(at: date))) · 예상 \(FocusFormat.duration(station.targetSeconds))"
+                             : "예상 \(FocusFormat.duration(station.targetSeconds))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if !stations.isEmpty {
-                    Image(systemName: "tram.fill").font(.title2).foregroundStyle(Color(.systemBackground)).padding(10)
-                        .background(Color.accentColor, in: Circle())
-                        .position(geometry.point(segment: index, fraction: fraction))
-                        .animation(reduceMotion || goal.isComplete ? nil : .easeInOut(duration: 0.8), value: fraction)
-                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("routeStation_\(index)")
             }
         }
-        .frame(height: height)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("기차 여정, \(goal.currentStation?.name ?? "목적지") 방향, \(Int(goal.progress(at: date) * 100))퍼센트 진행")
+        .overlayPreferenceValue(RouteStopAnchors.self) { anchors in
+            GeometryReader { proxy in
+                let index = stations.firstIndex { $0.state != .completed && $0.state != .arrived } ?? max(0, stations.count - 1)
+                ZStack {
+                    if let origin = anchors[0] { Circle().fill(Color.secondary).frame(width: 7, height: 7).position(proxy[origin]) }
+                    ForEach(Array(stations.enumerated()), id: \.element.id) { i, station in
+                        if let from = anchors[i], let to = anchors[i + 1] {
+                            let start = proxy[from], end = proxy[to]
+                            let delta = (end.y - start.y) / 3
+                            let curve = RailCurve(start: start, control1: CGPoint(x: start.x, y: start.y + delta),
+                                                  control2: CGPoint(x: end.x, y: end.y - delta), end: end)
+                            let progress = station.progress(at: date)
+                            curve.sleepers(halfWidth: 7, count: max(2, Int((end.y - start.y) / 18)))
+                                .stroke(Color.secondary.opacity(0.2), lineWidth: 1.5)
+                            ForEach([-1.0, 1.0], id: \.self) { side in
+                                curve.railPath(offset: side * 4).stroke(Color.secondary.opacity(0.2), lineWidth: 2)
+                                curve.railPath(offset: side * 4, through: progress).stroke(Color.accentColor, lineWidth: 2)
+                            }
+                            Circle().fill(progress >= 1 ? Color.accentColor : Color(.systemBackground))
+                                .frame(width: 14, height: 14).overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
+                                .position(end)
+                            if i == index {
+                                Image(systemName: "tram.fill").font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(Color(.systemBackground))
+                                    .frame(width: 32, height: 32).background(Color.accentColor, in: Circle())
+                                    .position(curve.point(at: progress))
+                            }
+                        }
+                    }
+                }.accessibilityHidden(true).allowsHitTesting(false)
+            }
+        }
+    }
+    private func stopAnchor(_ index: Int) -> some View {
+        Color.clear.frame(width: 32, height: 32)
+            .anchorPreference(key: RouteStopAnchors.self, value: .center) { [index: $0] }
+            .accessibilityHidden(true)
     }
 }

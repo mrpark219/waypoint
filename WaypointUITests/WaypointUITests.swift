@@ -1,7 +1,7 @@
 import XCTest
 
 final class WaypointUITests: XCTestCase {
-    @MainActor private func launchJourney(largeText: Bool = false, titleName: String = "My journey") -> XCUIApplication {
+    @MainActor private func launchJourney(largeText: Bool = false, titleName: String = "My journey", stationTitle: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing"]
@@ -13,6 +13,20 @@ final class WaypointUITests: XCTestCase {
         let title = app.textFields["goalTitle"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.tap(); title.typeText(titleName)
+        if let stationTitle {
+            let keyboardDone = app.buttons["dismissGoalKeyboard"].firstMatch
+            if keyboardDone.waitForExistence(timeout: 3) { keyboardDone.tap() }
+            let station = app.textFields["stationName"].firstMatch
+            for _ in 0..<8 {
+                if station.exists && station.isHittable { break }
+                if app.collectionViews.firstMatch.exists { app.collectionViews.firstMatch.swipeUp() }
+                else { app.swipeUp() }
+            }
+            XCTAssertTrue(station.waitForExistence(timeout: 5))
+            station.tap()
+            let existing = station.value as? String ?? ""
+            station.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count) + stationTitle)
+        }
         app.buttons["saveGoal"].tap()
         XCTAssertTrue(app.staticTexts[titleName].firstMatch.waitForExistence(timeout: 5))
         return app
@@ -341,6 +355,29 @@ final class WaypointUITests: XCTestCase {
         XCTAssertTrue(app.buttons["confirmGoalDeletion"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["confirmGoalDeletion"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["목표 없음"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testRouteNamesAndRemainingTimeWithLargestText() throws {
+        let name = "자료를 정리하고 중요한 내용을 빠짐없이 검토하는 첫 번째 단계"
+        for large in [false, true] {
+            let app = launchJourney(largeText: large, titleName: "나의 노선", stationTitle: name)
+            app.buttons["goalDetails"].firstMatch.tap()
+            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "routeStation_0").firstMatch.waitForExistence(timeout: 5))
+            let route = app.descendants(matching: .any).matching(identifier: "routeStation_0").firstMatch
+            for _ in 0..<8 {
+                if route.isHittable { break }
+                app.scrollViews.firstMatch.swipeUp()
+            }
+            capture(large ? "역 이름 노선_최대 글씨" : "역 이름 노선_기본", app: app)
+            app.buttons["prepareFocus"].tap()
+            XCTAssertTrue(app.buttons["useRemainingTime"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["useRemainingTime"].label.contains("25:00"))
+            capture(large ? "남은 시간 시작_최대 글씨" : "남은 시간 시작_기본", app: app)
+            app.buttons["startFocus"].tap()
+            XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
+            capture(large ? "기차 진행 표시_최대 글씨" : "기차 진행 표시_기본", app: app)
+            app.terminate()
+        }
     }
 
 }

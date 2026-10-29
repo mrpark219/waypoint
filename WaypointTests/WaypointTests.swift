@@ -652,6 +652,32 @@ struct WaypointTests {
         #expect(coordinator.active != nil && !goal.isComplete && !first.completedEarly)
     }
 
+    @Test func goalStartsForExactRemainderIncludingUnderOneMinute() throws {
+        let store = try container(); let context = store.mainContext
+        let (_, first, _) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.boardRemaining(station: first, at: base))
+        #expect(coordinator.active?.plannedSeconds == 120)
+        coordinator.finish(at: base.addingTimeInterval(95))
+        #expect(first.remaining() == 25)
+        #expect(coordinator.boardRemaining(station: first, at: base.addingTimeInterval(200)))
+        #expect(coordinator.active?.plannedSeconds == 25)
+        coordinator.tick(at: base.addingTimeInterval(225))
+        #expect(coordinator.active == nil && first.focusedSeconds() == 120 && first.state == .arrived)
+        #expect(!coordinator.boardRemaining(station: first, at: base.addingTimeInterval(226)))
+    }
+    @Test func routeDistanceReflectsEstimatedAndEarlyActualTime() throws {
+        let station = Station(name: "짧은 구간", targetSeconds: 1500)
+        #expect(RouteDistance.gap(seconds: 3000, compact: true) == 2 * RouteDistance.gap(seconds: 1500, compact: true))
+        let estimated = RouteDistance.seconds(for: station, at: base)
+        station.completedEarly = true
+        let session = FocusSession(station: station, duration: 1500, at: base)
+        session.finish(at: base.addingTimeInterval(600)); station.sessions = [session]
+        #expect(RouteDistance.seconds(for: station, at: base) == 600)
+        #expect(RouteDistance.gap(seconds: 600, compact: true) < RouteDistance.gap(seconds: estimated, compact: true))
+        #expect(RouteDistance.gap(seconds: 0, compact: true) >= 24)
+    }
+
 }
 
 private actor RecordingReminderClient: GoalReminderClient {

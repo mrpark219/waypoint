@@ -86,7 +86,9 @@ import WidgetKit
     @discardableResult
     func board(station: Station, duration: TimeInterval, revisiting: Bool = false, tags: [String]? = nil, at date: Date = .now) -> Bool {
         guard canStart() else { return false }
-        guard let goal = station.goal, duration.isFinite, (60...28800).contains(duration) else { return false }
+        guard let goal = station.goal, duration.isFinite, duration > 0, duration <= 28800 else { return false }
+        let exactRemainder = abs(duration - station.remaining(at: date)) < 0.000001
+        guard duration >= 60 || (!revisiting && exactRemainder) else { return false }
         let reached = station.state == .arrived || station.state == .completed
         guard revisiting ? reached : (station.state == .waiting || station.state == .traveling) else { return false }
         let ordered = goal.orderedStations
@@ -107,6 +109,10 @@ import WidgetKit
         GoalNavigation.shared.focusNotice = nil
         now = date; active = session; lastSession = nil; publish(at: date)
         return true
+    }
+    @discardableResult
+    func boardRemaining(station: Station, tags: [String]? = nil, at date: Date = .now) -> Bool {
+        board(station: station, duration: station.remaining(at: date), tags: tags, at: date)
     }
     func start(station: Station, duration: TimeInterval, at date: Date = .now) {
         guard station.state == .traveling else { return }

@@ -114,6 +114,12 @@ struct GoalEditorView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("취소") { if dirty { discarding = true } else { dismiss() } }.disabled(saving) }
                 ToolbarItem(placement: .primaryAction) { Button("저장", action: commit).fontWeight(.semibold).disabled(!valid || saving).accessibilityIdentifier("saveGoal") }
                 ToolbarItem(placement: .bottomBar) { EditButton().disabled(drafts.isEmpty) }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("입력 완료") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }.accessibilityIdentifier("dismissGoalKeyboard")
+                }
             }
             .interactiveDismissDisabled(dirty || saving)
             .confirmationDialog("역과 기록을 삭제할까요?", isPresented: Binding(get: { !pendingDeletion.isEmpty }, set: { if !$0 { pendingDeletion = [] } }), titleVisibility: .visible) {

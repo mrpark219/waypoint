@@ -24,13 +24,34 @@ struct FocusWindowView: View {
 
             GeometryReader { geometry in
                 let width = geometry.size.width
-                let x = 12 + (width - 24) * min(1, max(0, progress))
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.1)).frame(height: 3)
-                    Capsule().fill(Color.accentColor).frame(width: max(0, x), height: 3)
-                    Circle().fill(Color.accentColor).frame(width: 12, height: 12).offset(x: x - 6)
-                }.frame(height: 20)
-            }.frame(height: 20).padding(.horizontal, 8)
+                let t = min(1, max(0, progress))
+                let start: CGFloat = 18
+                let end = max(start, width - 18)
+                let x = start + (end - start) * t
+                ZStack(alignment: .topLeading) {
+                    Path { path in
+                        for y in [16.0, 24.0] {
+                            path.move(to: CGPoint(x: start, y: y)); path.addLine(to: CGPoint(x: end, y: y))
+                        }
+                        for index in 0..<18 {
+                            let position = start + (end - start) * Double(index) / 17
+                            path.move(to: CGPoint(x: position, y: 12)); path.addLine(to: CGPoint(x: position, y: 28))
+                        }
+                    }.stroke(Color.primary.opacity(0.12), lineWidth: 1.5)
+                    Path { path in
+                        for y in [16.0, 24.0] {
+                            path.move(to: CGPoint(x: start, y: y)); path.addLine(to: CGPoint(x: x, y: y))
+                        }
+                    }.stroke(Color.accentColor, lineWidth: 2)
+                    Image(systemName: "tram.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(.systemBackground))
+                        .frame(width: 36, height: 36)
+                        .background(Color.accentColor, in: Circle())
+                        .position(x: x, y: 20)
+                }
+            }.frame(height: 40).padding(.horizontal, 4)
+
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("이번 집중 진행률")

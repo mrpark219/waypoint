@@ -10,7 +10,6 @@ struct FreeFocusSetup: View {
     var body: some View {
         VStack(spacing: 24) {
             VStack(spacing: 24) {
-                Image("LaunchMark").resizable().scaledToFit().frame(width: 28, height: 40).accessibilityHidden(true)
                 Button { choosingDuration = true } label: {
                     VStack(spacing: 8) {
                         Text(FocusFormat.clock(Double(minutes) * 60))
