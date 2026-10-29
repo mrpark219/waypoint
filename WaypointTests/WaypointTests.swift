@@ -556,6 +556,102 @@ struct WaypointTests {
         #expect(snapshot.progress == 0.25)
     }
 
+    @Test func earlyCompletionKeepsRealTimeAndSurvivesRecovery() throws {
+        let store = try container(); let context = store.mainContext
+        let (goal, first, second) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 120, at: base))
+        #expect(coordinator.completeStation(first, at: base.addingTimeInterval(35)))
+        #expect(coordinator.active == nil)
+        #expect(first.completedEarly && first.state == .completed)
+        #expect(first.focusedSeconds() == 35 && goal.focusedSeconds() == 35)
+        #expect(goal.boardingStation?.id == second.id)
+        #expect(abs(goal.progress() - 0.4) < 0.001)
+        coordinator.recover(at: base.addingTimeInterval(500))
+        #expect(first.state == .completed && first.completedEarly)
+        #expect(coordinator.completeGoal(goal, at: base.addingTimeInterval(501)))
+        #expect(goal.isComplete && goal.progress() == 1)
+        #expect(goal.focusedSeconds() == 35)
+        #expect(coordinator.addStationTime(second, minutes: 5))
+        #expect(!second.completedEarly && !goal.isComplete)
+    }
+    @Test func goalDeletionRetainsTaggedRecordsAndTitlesOnDisk() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("store")
+        defer { for suffix in ["", "-shm", "-wal"] { try? FileManager.default.removeItem(atPath: url.path + suffix) } }
+        do {
+            let store = try container(url: url); let context = store.mainContext
+            let (goal, first, _) = journey(context)
+            goal.iconName = "book.closed.fill"; goal.tags = ["공부", "개발"]
+            let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+            #expect(coordinator.board(station: first, duration: 120, at: base))
+            #expect(!coordinator.deleteGoal(goal))
+            coordinator.finish(at: base.addingTimeInterval(45))
+            #expect(coordinator.lastSession?.tags == ["개발", "공부"])
+            #expect(coordinator.deleteGoal(goal))
+        }
+        let reopened = try container(url: url); let context = reopened.mainContext
+        #expect(try context.fetchCount(FetchDescriptor<Goal>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<Station>()) == 0)
+        let record = try #require(context.fetch(FetchDescriptor<FocusSession>()).first)
+        #expect(record.displayGoal == "Swift 배우기" && record.displayStation == "기초")
+        #expect(record.tags == ["개발", "공부"] && record.elapsed() == 45)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.deleteRecord(record))
+        #expect(try context.fetchCount(FetchDescriptor<FocusSession>()) == 0)
+        #expect(try coordinator.snapshot(at: base).todaySeconds == 0)
+    }
+    @Test func deletingRecordRecalculatesProgressButKeepsExplicitCompletion() throws {
+        let store = try container(); let context = store.mainContext
+        let (goal, first, _) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 120, at: base))
+        let record = try #require(coordinator.active)
+        #expect(!coordinator.deleteRecord(record))
+        coordinator.finish(at: base.addingTimeInterval(120))
+        #expect(first.state == .arrived)
+        #expect(coordinator.deleteRecord(record))
+        #expect(first.state == .traveling && goal.progress() == 0)
+        #expect(coordinator.completeStation(first))
+        goal.reconcile()
+        #expect(first.state == .completed && first.focusedSeconds() == 0)
+    }
+    @Test func tagsNormalizeAndGoalAppearancePersists() throws {
+        #expect(FocusTags.normalized([" 공부 ", "#공부", "", "DEV", "dev"]) == ["DEV", "공부"])
+        let store = try container(); let context = store.mainContext
+        let (goal, first, _) = journey(context)
+        goal.iconName = "laptopcomputer"; goal.tags = ["공부", "개발"]
+        try context.save()
+        let separate = ModelContext(store)
+        let restored = try #require(separate.fetch(FetchDescriptor<Goal>()).first)
+        #expect(restored.iconName == "laptopcomputer" && restored.tags == ["개발", "공부"])
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 120, tags: ["회사 일"], at: base))
+        #expect(coordinator.active?.tags == ["회사 일"])
+        #expect(goal.tags == ["개발", "공부"])
+    }
+
+    @Test func wholeGoalCompletionEndsPausedFocusWithoutExtraCredit() throws {
+        let store = try container(); let context = store.mainContext
+        let (goal, first, second) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 120, at: base))
+        coordinator.pause(at: base.addingTimeInterval(20))
+        #expect(coordinator.completeGoal(goal, at: base.addingTimeInterval(3600)))
+        #expect(coordinator.active == nil && coordinator.lastSession?.elapsed() == 20)
+        #expect(goal.isComplete && first.progress() == 1 && second.progress() == 1)
+        #expect(goal.focusedSeconds() == 20 && !goal.startReminderEnabled)
+        #expect(coordinator.content(for: try #require(coordinator.lastSession)).progress == 1)
+    }
+    @Test func earlyCompletionRejectsAnUnrelatedActiveFocus() throws {
+        let store = try container(); let context = store.mainContext
+        let (goal, first, _) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.startFree(duration: 120, at: base))
+        #expect(!coordinator.completeGoal(goal, at: base.addingTimeInterval(20)))
+        #expect(!coordinator.completeStation(first, at: base.addingTimeInterval(20)))
+        #expect(coordinator.active != nil && !goal.isComplete && !first.completedEarly)
+    }
+
 }
 
 private actor RecordingReminderClient: GoalReminderClient {
@@ -569,4 +665,5 @@ private actor RecordingReminderClient: GoalReminderClient {
         let values = Dictionary(uniqueKeysWithValues: plans.map { ($0.goalID, $0.date <= date ? GoalReminderState.past : allowed ? .scheduled : .denied) })
         return .init(states: values, notice: allowed ? nil : "알림 권한이 없습니다")
     }
+
 }

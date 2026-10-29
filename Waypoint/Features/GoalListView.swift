@@ -18,8 +18,12 @@ struct GoalListView: View {
     @State private var startAfterPreparation = false
     @State private var notificationGoal: Goal?
     @State private var minutes = 25
+    @State private var focusTags: [String] = []
+    @State private var deletingRecord: FocusSession?
+    @State private var editingRecord: FocusSession?
+    @State private var tagFilter: String?
     private var todaySeconds: Double { sessions.reduce(0) { $0 + $1.focusedSeconds(on: coordinator.now, at: coordinator.now) } }
-    private var savedSessions: [FocusSession] { sessions.filter { !$0.state.isActive && $0.state != .cancelled } }
+    private var savedSessions: [FocusSession] { sessions.filter { !$0.state.isActive && $0.state != .cancelled && (tagFilter == nil || $0.tags.contains(where: { FocusTags.matches($0, tagFilter!) })) } }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -58,12 +62,22 @@ struct GoalListView: View {
                 if startAfterPreparation { startAfterPreparation = false; showingTimer = true }
             }) { FocusPreparationView(goal: $0, onStarted: { startAfterPreparation = true }) }
             .fullScreenCover(isPresented: $showingTimer) { NavigationStack { FocusTimerView() } }
-            .confirmationDialog("목표와 집중 기록을 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            .confirmationDialog("목표를 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                 Button("삭제", role: .destructive) {
-                    if let goal = deleting, coordinator.save({ context.delete(goal) }) { coordinator.publish() }
+                    if let goal = deleting { _ = coordinator.deleteGoal(goal) }
                     deleting = nil
                 }
-            }
+            } message: { Text("집중 기록은 남습니다.") }
+            .confirmationDialog("이 기록을 삭제할까요?", isPresented: Binding(get: { deletingRecord != nil }, set: { if !$0 { deletingRecord = nil } }), titleVisibility: .visible) {
+                Button("기록 삭제", role: .destructive) {
+                    if let session = deletingRecord { _ = coordinator.deleteRecord(session) }
+                    deletingRecord = nil
+                }.accessibilityIdentifier("confirmRecordDeletion")
+            } message: { Text("집중 시간 합계에서도 제외됩니다.") }
+            .sheet(item: $editingRecord) { session in RecordTagsEditor(session: session) }
+            .alert("변경하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
+                Button("확인") { coordinator.errorMessage = nil }
+            } message: { Text(coordinator.errorMessage ?? "") }
         }
     }
     private var focusPage: some View {
@@ -74,9 +88,10 @@ struct GoalListView: View {
                     activeFocus(session)
                 } else {
                     FreeFocusSetup(minutes: $minutes, showsStartButton: false) {
-                        if coordinator.startFree(duration: Double(minutes) * 60) { showingTimer = true }
+                        if coordinator.startFree(duration: Double(minutes) * 60, tags: focusTags) { showingTimer = true }
                     }
                 }
+                if coordinator.active == nil { TagSelectionButton(tags: $focusTags) }
                 HStack {
                     Text("오늘").foregroundStyle(.secondary)
                     Spacer()
@@ -85,7 +100,7 @@ struct GoalListView: View {
                 if let goal = goals.first(where: { !$0.isComplete }), let station = goal.boardingStation {
                     Button { preparing = goal } label: {
                         HStack(spacing: 14) {
-                            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath").foregroundStyle(.tint)
+                            Image(systemName: GoalIcons.valid(goal.iconName)).foregroundStyle(.tint)
                             VStack(alignment: .leading, spacing: 5) {
                                 KoreanText(goal.title, style: .subheadline, weight: .semibold)
                                 Text(station.name).font(.caption).foregroundStyle(.secondary)
@@ -99,7 +114,7 @@ struct GoalListView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if coordinator.active == nil {
                     JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
-                        if coordinator.startFree(duration: Double(minutes) * 60) { showingTimer = true }
+                        if coordinator.startFree(duration: Double(minutes) * 60, tags: focusTags) { showingTimer = true }
                     }.accessibilityIdentifier("startFreeFocus")
                         .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 16).background(.bar)
                 }
@@ -126,18 +141,34 @@ struct GoalListView: View {
                     Spacer()
                     Text(FocusFormat.duration(todaySeconds)).font(.title.bold()).monospacedDigit()
                 }.padding(.vertical, 16)
+                Menu {
+                    Button("전체") { tagFilter = nil }
+                    ForEach(FocusTags.normalized(sessions.flatMap(\.tags)), id: \.self) { tag in
+                        Button(tag) { tagFilter = tag }
+                    }
+                } label: { Label(tagFilter ?? "모든 태그", systemImage: "line.3.horizontal.decrease") }
+                    .accessibilityIdentifier("recordTagFilter")
                 if savedSessions.isEmpty { Text("기록 없음").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 48) }
                 ForEach(savedSessions) { session in
                     HStack(alignment: .top, spacing: 16) {
-                        Image(systemName: session.station == nil ? "timer" : "tram.fill").foregroundStyle(.secondary).padding(.top, 3)
+                        Image(systemName: session.station == nil && session.goalTitle.isEmpty ? "timer" : "tram.fill").foregroundStyle(.secondary).padding(.top, 3)
                         VStack(alignment: .leading, spacing: 6) {
-                            KoreanText(session.station?.goal?.title ?? "자유 집중", style: .headline)
-                            if let station = session.station { Text(station.name).font(.caption).foregroundStyle(.secondary) }
+                            KoreanText(session.displayGoal, style: .headline)
+                            if !session.displayStation.isEmpty { Text(session.displayStation).font(.caption).foregroundStyle(.secondary) }
+                            TagLabels(tags: session.tags)
                             Text(session.startedAt, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
                         }
-                        Text(FocusFormat.clock(session.elapsed())).font(.subheadline.monospacedDigit()).fixedSize()
+                        Spacer(minLength: 0)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(FocusFormat.clock(session.elapsed())).font(.subheadline.monospacedDigit()).fixedSize()
+                            Menu {
+                                Button("태그 편집", systemImage: "tag") { editingRecord = session }
+                                Button("기록 삭제", systemImage: "trash", role: .destructive) { deletingRecord = session }
+                            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+                                .accessibilityLabel("기록 관리").accessibilityIdentifier("recordMenu")
+                        }
                     }.padding(.vertical, 18).overlay(alignment: .bottom) { Divider() }
-                        .accessibilityElement(children: .combine).accessibilityIdentifier("focusRecord")
+                        .accessibilityElement(children: .contain).accessibilityIdentifier("focusRecord")
                 }
             }.padding(24)
         }.background(Color(.systemBackground))
@@ -148,7 +179,7 @@ struct GoalListView: View {
     private func activeFocus(_ session: FocusSession) -> some View {
         VStack(alignment: .leading, spacing: 24) {
             Text(session.state == .paused ? "일시정지" : "집중 중").font(.subheadline).foregroundStyle(.secondary)
-            KoreanText(session.station?.goal?.title ?? "자유 집중", style: .title2, weight: .semibold)
+            KoreanText(session.displayGoal, style: .title2, weight: .semibold)
             Text(FocusFormat.clock(session.remaining(at: coordinator.now))).font(.system(size: 64, weight: .light, design: .rounded))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
             JourneyPrimaryButton(title: "계속", symbol: "play.fill") { showingTimer = true }.accessibilityIdentifier("activeSession")
@@ -160,10 +191,12 @@ struct GoalListView: View {
                 NavigationLink(value: goal.id) {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
+                            Image(systemName: GoalIcons.valid(goal.iconName)).foregroundStyle(.tint)
                             KoreanText(goal.title, style: .headline)
                             Image(systemName: goal.isComplete ? "checkmark.circle.fill" : "chevron.right").font(.caption).foregroundStyle(.secondary)
                         }
                         if let station = goal.boardingStation { Text(station.name).font(.subheadline).foregroundStyle(.secondary) }
+                        TagLabels(tags: goal.tags)
                         GoalStartLabel(goal: goal)
                         ProgressView(value: goal.progress(at: coordinator.now))
                         HStack {

@@ -70,12 +70,13 @@ import WidgetKit
         } catch { errorMessage = "기록을 확인하지 못했습니다. \(error.localizedDescription)"; return false }
     }
     @discardableResult
-    func startFree(duration: TimeInterval, at date: Date = .now) -> Bool {
+    func startFree(duration: TimeInterval, tags: [String] = [], at date: Date = .now) -> Bool {
         guard duration.isFinite, (60...28800).contains(duration) else {
             errorMessage = "집중 시간은 1~480분입니다."; return false
         }
         guard canStart() else { return false }
         let session = FocusSession(duration: duration, at: date)
+        session.tags = tags
         guard save({ context.insert(session) }) else { return false }
         GoalNavigation.shared.focusNotice = nil
         now = date; active = session; lastSession = nil; publish(at: date)
@@ -83,7 +84,7 @@ import WidgetKit
     }
     /// The explicit boarding action departs and starts a session in one save.
     @discardableResult
-    func board(station: Station, duration: TimeInterval, revisiting: Bool = false, at date: Date = .now) -> Bool {
+    func board(station: Station, duration: TimeInterval, revisiting: Bool = false, tags: [String]? = nil, at date: Date = .now) -> Bool {
         guard canStart() else { return false }
         guard let goal = station.goal, duration.isFinite, (60...28800).contains(duration) else { return false }
         let reached = station.state == .arrived || station.state == .completed
@@ -93,6 +94,7 @@ import WidgetKit
               ordered.prefix(index).allSatisfy({ $0.state == .arrived || $0.state == .completed }) else { return false }
         let session = FocusSession(station: station, duration: duration, at: date)
         session.isExtraFocus = revisiting
+        session.tags = tags ?? goal.tags
         guard save({
             if !revisiting {
                 for previous in ordered.prefix(index) { previous.state = .completed }
@@ -131,6 +133,7 @@ import WidgetKit
             errorMessage = "집중을 종료한 뒤 역의 목표 시간을 추가해 주세요. 한 역은 최대 480분입니다."; return false
         }
         if save({
+            station.completedEarly = false
             station.targetSeconds += Double(minutes) * 60
             if station.remaining() > 0 { station.state = .waiting }
             station.goal?.reconcile()
@@ -160,6 +163,69 @@ import WidgetKit
             now = date; active = nil; publish(at: date, ending: session)
         }
     }
+    @discardableResult
+    func completeStation(_ station: Station, at date: Date = .now) -> Bool {
+        guard let goal = station.goal, goal.boardingStation?.id == station.id else { return false }
+        guard active == nil || active?.station?.id == station.id else {
+            errorMessage = "현재 집중을 종료한 뒤 완료해 주세요."; return false
+        }
+        let session = active
+        guard save({
+            session?.finish(at: date)
+            station.completedEarly = true; station.state = .completed
+            goal.reconcile(at: date)
+            if goal.isComplete { goal.startReminderEnabled = false; goal.reminderState = .off }
+        }) else { return false }
+        if let session { active = nil; recordOutcome(session) }
+        now = date; publish(at: date, ending: session); return true
+    }
+    @discardableResult
+    func completeGoal(_ goal: Goal, at date: Date = .now) -> Bool {
+        guard active == nil || active?.station?.goal?.id == goal.id else {
+            errorMessage = "현재 집중을 종료한 뒤 완료해 주세요."; return false
+        }
+        let session = active
+        guard save({
+            session?.finish(at: date)
+            for station in goal.stations { station.completedEarly = true; station.state = .completed }
+            goal.startReminderEnabled = false; goal.reminderState = .off
+            goal.reconcile(at: date)
+        }) else { return false }
+        if let session { active = nil; recordOutcome(session) }
+        now = date; publish(at: date, ending: session); return true
+    }
+    /// Preserve records by detaching them before the existing station cascade runs.
+    @discardableResult
+    func deleteGoal(_ goal: Goal) -> Bool {
+        guard active?.station?.goal?.id != goal.id, !goal.stations.flatMap(\.sessions).contains(where: { $0.state.isActive }) else {
+            errorMessage = "이 목표의 집중을 종료한 뒤 삭제해 주세요."; return false
+        }
+        guard save({
+            for station in goal.stations {
+                for session in station.sessions {
+                    session.goalTitle = goal.title; session.stationTitle = station.name
+                    session.station = nil
+                }
+                station.sessions = []
+            }
+            context.delete(goal)
+        }) else { return false }
+        publish(); return true
+    }
+    @discardableResult
+    func deleteRecord(_ session: FocusSession) -> Bool {
+        guard !session.state.isActive else { errorMessage = "진행 중인 기록은 삭제할 수 없습니다."; return false }
+        let goal = session.station?.goal
+        let station = session.station
+        guard save({
+            station?.sessions.removeAll { $0.id == session.id }
+            session.station = nil
+            context.delete(session)
+            goal?.reconcile(at: now)
+        }) else { return false }
+        if lastSession?.id == session.id { lastSession = nil }
+        publish(); return true
+    }
     private func recordOutcome(_ session: FocusSession) {
         let cancelled = session.state == .cancelled
         lastSession = session
@@ -167,7 +233,7 @@ import WidgetKit
         else if session.station == nil { lastOutcome = "저장됨" }
         else if session.isExtraFocus { lastOutcome = "추가 집중 저장됨" }
         else if session.station?.goal?.isComplete == true { lastOutcome = "목표 완료" }
-        else if session.station?.state == .arrived { lastOutcome = "역 도착" }
+        else if session.station?.state == .arrived || session.station?.state == .completed { lastOutcome = "역 도착" }
         else { lastOutcome = "저장됨" }
     }
     func tick(at date: Date = .now) {
@@ -184,7 +250,7 @@ import WidgetKit
                      station: station?.name ?? "자유 집중", remainingSeconds: remaining,
                      timerStart: date.addingTimeInterval(-session.elapsed(at: date)), timerEnd: date.addingTimeInterval(remaining),
                      paused: session.state == .paused, finished: !session.state.isActive,
-                     progress: station.map { min(1, $0.focusedSeconds(at: date) / $0.targetSeconds) } ?? min(1, session.elapsed(at: date) / session.plannedSeconds),
+                     progress: station.map { $0.completedEarly ? 1 : min(1, $0.focusedSeconds(at: date) / $0.targetSeconds) } ?? min(1, session.elapsed(at: date) / session.plannedSeconds),
                      sessionProgress: min(1, session.elapsed(at: date) / session.plannedSeconds),
                      sessionStatus: session.state.rawValue, focusedSeconds: session.elapsed(at: date))
     }
@@ -198,7 +264,7 @@ import WidgetKit
         }
         guard let goal = active?.station?.goal ?? goals.first(where: { !$0.isComplete }) ?? goals.first else {
             if let session = sessions.filter({ $0.station == nil && !$0.state.isActive && $0.state != .cancelled }).max(by: { $0.startedAt < $1.startedAt }) {
-                return .init(goal: "자유 집중", station: "\(Int(session.plannedSeconds / 60))분", segment: "저장됨", progress: session.elapsed() / session.plannedSeconds,
+                return .init(goal: session.displayGoal, station: session.displayStation.isEmpty ? "\(Int(session.plannedSeconds / 60))분" : session.displayStation, segment: "저장됨", progress: session.elapsed() / session.plannedSeconds,
                              focusedSeconds: session.elapsed(), todaySeconds: today, generatedAt: date)
             }
             var value = WidgetSnapshot.empty; value.todaySeconds = today; value.generatedAt = date; return value

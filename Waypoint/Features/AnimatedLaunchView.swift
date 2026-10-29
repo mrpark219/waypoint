@@ -75,10 +75,10 @@ private struct LaunchRail: Shape {
     let side: Int
     func path(in rect: CGRect) -> Path {
         Path { path in
-            path.move(to: CGPoint(x: side == 0 ? 52 : 60, y: 67))
-            path.addCurve(to: CGPoint(x: side == 0 ? 8 : 104, y: 160),
-                          control1: CGPoint(x: side == 0 ? 48 : 64, y: 94),
-                          control2: CGPoint(x: side == 0 ? 29 : 83, y: 135))
+            path.move(to: CGPoint(x: side == 0 ? 8 : 104, y: 160))
+            path.addCurve(to: CGPoint(x: side == 0 ? 52 : 60, y: 67),
+                          control1: CGPoint(x: side == 0 ? 29 : 83, y: 135),
+                          control2: CGPoint(x: side == 0 ? 48 : 64, y: 94))
         }
     }
 }

@@ -9,6 +9,7 @@ struct FocusTimerView: View {
     @State private var revisiting = false
     @State private var repeatingFree = false
     @State private var repeatMinutes = 25
+    @State private var repeatTags: [String] = []
     @AppStorage("keepFocusScreenAwake") private var keepScreenAwake = true
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -38,6 +39,7 @@ struct FocusTimerView: View {
                                 .contentTransition(.numericText(countsDown: true))
 
                         }
+                        TagLabels(tags: session.tags)
                         sessionTimetable(session)
                         FocusWindowView(progress: progress, paused: session.state == .paused,
                                         elapsed: session.elapsed(at: timeline.date), date: timeline.date)
@@ -80,7 +82,7 @@ struct FocusTimerView: View {
                             .frame(maxWidth: .infinity).padding(.vertical, 20)
                             if session.station == nil {
                                 JourneyPrimaryButton(title: "한 번 더", symbol: "arrow.clockwise") {
-                                    repeatMinutes = Int(session.plannedSeconds / 60); repeatingFree = true
+                                    repeatMinutes = Int(session.plannedSeconds / 60); repeatTags = session.tags; repeatingFree = true
                                 }.accessibilityIdentifier("repeatFreeFocus")
                             } else {
                                 FocusContinuationActions(session: session) { station, repeatVisit in
@@ -144,8 +146,11 @@ struct FocusTimerView: View {
         .sheet(isPresented: $repeatingFree) {
             NavigationStack {
                 ScrollView {
-                    FreeFocusSetup(minutes: $repeatMinutes) {
-                        if coordinator.startFree(duration: Double(repeatMinutes) * 60) { repeatingFree = false }
+                    VStack(spacing: 24) {
+                        FreeFocusSetup(minutes: $repeatMinutes) {
+                            if coordinator.startFree(duration: Double(repeatMinutes) * 60, tags: repeatTags) { repeatingFree = false }
+                        }
+                        TagSelectionButton(tags: $repeatTags)
                     }.padding(24)
                 }.background(Color(.systemBackground))
                     .navigationTitle("자유 집중").navigationBarTitleDisplayMode(.inline)
@@ -162,6 +167,12 @@ struct FocusTimerView: View {
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .confirmationDialog("집중을 종료할까요?", isPresented: $ending, titleVisibility: .visible) {
             Button("저장하고 종료") { coordinator.finish() }
+            if let station = coordinator.active?.station, let goal = station.goal {
+                if goal.boardingStation?.id == station.id {
+                    Button("단계 완료하고 종료") { _ = coordinator.completeStation(station) }
+                }
+                Button("목표 완료하고 종료") { _ = coordinator.completeGoal(goal) }
+            }
             Button("기록 취소", role: .destructive) { coordinator.finish(cancelled: true) }
         }
     }

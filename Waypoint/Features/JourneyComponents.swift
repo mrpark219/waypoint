@@ -85,6 +85,7 @@ struct FocusPreparationView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var minutes = 25
     @State private var initialized = false
+    @State private var tags: [String] = []
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -99,6 +100,7 @@ struct FocusPreparationView: View {
                                 Text(revisiting ? "추가 집중" : "남은 시간 \(FocusFormat.clock(station.remaining()))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
+                        TagSelectionButton(tags: $tags)
                         VStack(alignment: .leading, spacing: 12) {
                             Text("시간").font(.headline)
                             FocusDurationPicker(minutes: $minutes, remainingMinutes: revisiting ? nil : min(480, max(1, Int(ceil(station.remaining() / 60)))))
@@ -116,7 +118,7 @@ struct FocusPreparationView: View {
             .safeAreaInset(edge: .bottom) {
                 if let station = selectedStation {
                     JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
-                        if coordinator.board(station: station, duration: Double(minutes) * 60, revisiting: revisiting) {
+                        if coordinator.board(station: station, duration: Double(minutes) * 60, revisiting: revisiting, tags: tags) {
                             onStarted(); dismiss()
                         }
                     }.accessibilityIdentifier("startFocus")
@@ -126,6 +128,7 @@ struct FocusPreparationView: View {
             }
             .onAppear {
                 guard !initialized else { return }; initialized = true
+                tags = goal.tags
                 minutes = revisiting ? 25 : min(25, max(1, Int(ceil((selectedStation?.remaining() ?? 1500) / 60))))
             }
             .alert("출발하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {

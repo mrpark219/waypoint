@@ -16,6 +16,8 @@ struct GoalEditorView: View {
     @Environment(FocusCoordinator.self) private var coordinator
     @State private var title = ""
     @State private var notes = ""
+    @State private var iconName = "flag.fill"
+    @State private var tags: [String] = []
     @State private var drafts: [StationDraft] = []
     @State private var loaded = false
     @State private var showNotes = false
@@ -38,7 +40,7 @@ struct GoalEditorView: View {
         Calendar.current.date(from: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: plannedStart)) ?? plannedStart
     }
     private var signature: String {
-        title + "|" + notes + "|\(hasPlannedStart)|\(wantsReminder)|\(Int(plannedStart.timeIntervalSince1970))|" + drafts.map { "\($0.id):\($0.name):\($0.minutes)" }.joined(separator: "|")
+        title + "|" + notes + "|" + iconName + "|" + tags.joined(separator: ",") + "|\(hasPlannedStart)|\(wantsReminder)|\(Int(plannedStart.timeIntervalSince1970))|" + drafts.map { "\($0.id):\($0.name):\($0.minutes)" }.joined(separator: "|")
     }
     private var dirty: Bool { loaded && signature != initialSignature }
     var body: some View {
@@ -50,6 +52,21 @@ struct GoalEditorView: View {
                         TextField("메모", text: $notes, axis: .vertical).lineLimit(3...6)
                     }
                 } header: { Text("목표") }
+                Section("아이콘") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 48))], spacing: 8) {
+                        ForEach(GoalIcons.all, id: \.self) { symbol in
+                            Button { iconName = symbol } label: {
+                                Image(systemName: symbol).font(.title3)
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                                    .foregroundStyle(iconName == symbol ? Color.accentColor : Color.secondary)
+                                    .background(iconName == symbol ? Color.accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                            }.buttonStyle(.plain).accessibilityLabel(GoalIcons.labels[symbol] ?? "아이콘")
+                                .accessibilityIdentifier("goalIcon_\(symbol)")
+                                .accessibilityAddTraits(iconName == symbol ? .isSelected : [])
+                        }
+                    }
+                }
+                Section { TagSelectionButton(tags: $tags) }
                 Section {
                     ForEach($drafts) { $draft in
                         VStack(alignment: .leading, spacing: 14) {
@@ -118,6 +135,7 @@ struct GoalEditorView: View {
             .onAppear {
                 guard !loaded else { return }
                 title = goal?.title ?? ""; notes = goal?.notes ?? ""; showNotes = !notes.isEmpty
+                iconName = GoalIcons.valid(goal?.iconName ?? "flag.fill"); tags = goal?.tags ?? []
                 drafts = goal?.orderedStations.map { StationDraft(id: $0.id, name: $0.name, minutes: Int($0.targetSeconds / 60)) } ?? [StationDraft(name: "첫 번째 역")]
                 hasPlannedStart = goal?.plannedStartAt != nil
                 plannedStart = goal?.plannedStartAt ?? Date.now.addingTimeInterval(3600)
@@ -143,6 +161,7 @@ struct GoalEditorView: View {
             if goal == nil { context.insert(model) }
             model.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
             model.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            model.iconName = iconName; model.tags = tags
             model.plannedStartAt = hasPlannedStart ? roundedStart : nil
             model.startReminderEnabled = hasPlannedStart && wantsReminder
             model.reminderState = model.startReminderEnabled ? .pending : .off
@@ -154,7 +173,7 @@ struct GoalEditorView: View {
                 if station.modelContext == nil { context.insert(station) }
                 station.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 station.sortOrder = index; station.targetSeconds = Double(draft.minutes * 60); station.goal = model
-                station.state = station.remaining() <= 0 ? .arrived : .waiting
+                if !station.completedEarly { station.state = station.remaining() <= 0 ? .arrived : .waiting }
                 result.append(station)
             }
             model.stations = result

@@ -73,19 +73,19 @@ struct JourneyRouteView: View {
         GeometryReader { proxy in
             let geometry = RouteGeometry(count: stations.count, size: proxy.size)
             let index = stations.firstIndex { $0.state != .completed && $0.state != .arrived } ?? max(0, stations.count - 1)
-            let fraction = stations.indices.contains(index) ? min(1, stations[index].focusedSeconds(at: date) / stations[index].targetSeconds) : 0
+            let fraction = stations.indices.contains(index) ? stations[index].progress(at: date) : 0
             ZStack {
                 ForEach(Array(stations.enumerated()), id: \.element.id) { i, station in
                     let curve = geometry.curve(i)
-                    let progress = min(1, station.focusedSeconds(at: date) / station.targetSeconds)
+                    let progress = station.progress(at: date)
                     curve.sleepers(halfWidth: 7, count: compact ? 5 : 9)
                         .stroke(Color.secondary.opacity(0.16), lineWidth: 2)
                     ForEach([-1.0, 1.0], id: \.self) { side in
                         curve.railPath(offset: side * 4).stroke(Color.secondary.opacity(0.24), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        curve.railPath(offset: side * 4, through: progress).stroke(Color.blue, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        curve.railPath(offset: side * 4, through: progress).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     }
-                    Circle().fill(station.remaining(at: date) <= 0 ? Color.blue : Color(.systemBackground))
-                        .frame(width: 18, height: 18).overlay(Circle().stroke(Color.blue, lineWidth: 3))
+                    Circle().fill(progress >= 1 ? Color.accentColor : Color(.systemBackground))
+                        .frame(width: 18, height: 18).overlay(Circle().stroke(Color.accentColor, lineWidth: 3))
                         .position(geometry.anchor(i + 1))
                     if !compact {
                         Text(station.name).font(.caption.weight(.semibold)).lineLimit(2).frame(width: proxy.size.width * 0.4)
@@ -93,10 +93,10 @@ struct JourneyRouteView: View {
                     }
                 }
                 if !stations.isEmpty {
-                    Image(systemName: "tram.fill").font(.title2).foregroundStyle(.white).padding(10)
-                        .background(.blue, in: Circle())
+                    Image(systemName: "tram.fill").font(.title2).foregroundStyle(Color(.systemBackground)).padding(10)
+                        .background(Color.accentColor, in: Circle())
                         .position(geometry.point(segment: index, fraction: fraction))
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: fraction)
+                        .animation(reduceMotion || goal.isComplete ? nil : .easeInOut(duration: 0.8), value: fraction)
                 }
             }
         }
