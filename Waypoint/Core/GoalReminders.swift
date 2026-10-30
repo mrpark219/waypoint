@@ -96,9 +96,13 @@ struct SystemGoalReminderClient: GoalReminderClient {
     static let shared = GoalNavigation()
     var requestedGoalID: UUID?
     var requestedFocusHome = false
+    var requestedSessionID: UUID?
     var focusNotice: String?
     func open(_ url: URL) {
-        if url.scheme == "waypoint", url.host == "start" { requestedFocusHome = true; return }
+        if url.scheme == "waypoint", url.host == "start" { requestedSessionID = nil; requestedFocusHome = true; return }
+        if url.scheme == "waypoint", url.host == "focus", let id = UUID(uuidString: url.lastPathComponent) {
+            requestedSessionID = id; requestedFocusHome = true; return
+        }
         if let id = GoalReminderPlan.goalID(from: url) { requestedGoalID = id }
     }
 }
@@ -106,11 +110,17 @@ struct SystemGoalReminderClient: GoalReminderClient {
 final class GoalNotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
     static let shared = GoalNotificationDelegate()
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        if notification.request.identifier == FocusEndAlertPlan.identifier,
+           let raw = notification.request.content.userInfo["sessionID"] as? String, let id = UUID(uuidString: raw) {
+            await MainActor.run { FocusCompletionFeedback.shared.notify(sessionID: id) }
+            return [.banner, .list]
+        }
+        return [.banner, .list, .sound]
     }
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let raw = response.notification.request.content.userInfo["url"] as? String,
-              let url = URL(string: raw), GoalReminderPlan.goalID(from: url) != nil else { return }
+              let url = URL(string: raw), url.scheme == "waypoint",
+              GoalReminderPlan.goalID(from: url) != nil || (url.host == "focus" && UUID(uuidString: url.lastPathComponent) != nil) else { return }
         await MainActor.run { GoalNavigation.shared.open(url) }
     }
 }

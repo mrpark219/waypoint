@@ -51,25 +51,6 @@ struct StandbyFocusWidgetContent: View {
     let date: Date
     let available: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(available ? snapshot.goal : "앱 열기")
-                .font(.headline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if available, snapshot.sessionStatus == "running" || snapshot.sessionStatus == "paused" {
-                Group {
-                    if snapshot.sessionStatus == "running", let start = snapshot.sessionStart, let end = snapshot.sessionEnd {
-                        FocusMinuteCountdown(start: start, end: end)
-                    } else { Text("\(max(0, Int(ceil(snapshot.remaining(at: date) / 60))))분") }
-                }
-                    .font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                if snapshot.sessionStatus == "paused" { Text("일시정지").font(.caption).foregroundStyle(.secondary) }
-            } else {
-                Text("\(max(0, Int(snapshot.today(at: date) / 60)))분")
-                    .font(.system(size: 38, weight: .light, design: .rounded)).monospacedDigit()
-                Text("오늘 집중").font(.caption).foregroundStyle(.secondary)
-            }
-            JourneyTrainTrack(progress: available ? snapshot.trainProgress(at: date) : 0, darkSurface: true)
-        }.foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        JourneyFocusWidgetContent(snapshot: snapshot, available: available, date: date, darkSurface: true)
     }
 }

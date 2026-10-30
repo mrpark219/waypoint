@@ -388,4 +388,58 @@ final class WaypointUITests: XCTestCase {
         capture("8시간 초 단위 Island와 분 단위 StandBy", app: app)
     }
 
+    @MainActor func testRepeatedLinksDoNotStackTimerScreens() throws {
+        let app = XCUIApplication(); app.launchArguments = ["-ui-testing", "-persistent-link-testing"]; app.launch()
+        XCTAssertTrue(app.buttons["startFreeFocus"].waitForExistence(timeout: 10))
+        app.buttons["startFreeFocus"].tap()
+        XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
+        for _ in 0..<2 { app.open(URL(string: "waypoint://focus/11111111-1111-1111-1111-111111111111")!) }
+        XCTAssertEqual(app.buttons.matching(identifier: "pauseFocus").count, 1)
+        app.buttons["finishFocus"].tap(); app.buttons["저장하고 종료"].tap()
+        XCTAssertTrue(app.staticTexts["focusResult"].waitForExistence(timeout: 5))
+        app.buttons["완료"].tap()
+        XCTAssertTrue(app.buttons["startFreeFocus"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["focusResult"].exists)
+    }
+    @MainActor func testBackgroundFocusEndNotification() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-completion-alert-testing"]
+        app.launch()
+        XCTAssertTrue(app.buttons["startFreeFocus"].waitForExistence(timeout: 10))
+        app.buttons["chooseFreeDuration"].tap()
+        app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "1분")
+        app.buttons["완료"].tap()
+        app.buttons["startFreeFocus"].tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons.matching(NSPredicate(format: "label == 'Allow' OR label == '허용'")).firstMatch
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
+        let diagnostics = app.staticTexts["endAlertDiagnostics"]
+        let scheduled = NSPredicate(format: "label CONTAINS 'pending:1'")
+        let ready = XCTNSPredicateExpectation(predicate: scheduled, object: diagnostics)
+        let result = XCTWaiter.wait(for: [ready], timeout: 8)
+        capture("종료 알림 예약 상태", app: app)
+        if result != .completed, diagnostics.exists, diagnostics.label == "scheduling" {
+            throw XCTSkip("시뮬레이터 알림 서비스가 응답하지 않아 예약·배너 전달 검증 불가")
+        }
+        XCTAssertEqual(result, .completed, diagnostics.exists ? diagnostics.label : "알림 진단 없음")
+        XCUIDevice.shared.press(.home)
+        let banner = springboard.staticTexts["집중 종료"].firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 75))
+        capture("백그라운드 집중 종료 알림", app: springboard)
+        app.activate()
+        XCTAssertTrue(app.staticTexts["focusResult"].waitForExistence(timeout: 8))
+    }
+    @MainActor func testWidgetIdleAndCompactStates() throws {
+        let app = XCUIApplication()
+        for mode in ["idle", "running", "paused"] {
+            app.launchArguments = ["-ui-testing", "-widget-layout-review", "-widget-layout-state", mode]
+            app.launch()
+            XCTAssertTrue(app.scrollViews["widgetLayoutReview"].waitForExistence(timeout: 5))
+            capture("작은 위젯과 대기 상태_\(mode)", app: app)
+            app.terminate()
+        }
+    }
+
 }

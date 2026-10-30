@@ -9,14 +9,12 @@ struct GoalListView: View {
     @Environment(\.modelContext) private var context
     @Environment(FocusCoordinator.self) private var coordinator
     @State private var tab: WorkspaceTab = .focus
-    @State private var path = NavigationPath()
+    @State private var path: [UUID] = []
     @State private var creating = false
     @State private var deleting: Goal?
     @State private var editing: Goal?
     @State private var preparing: Goal?
-    @State private var showingTimer = false
     @State private var startAfterPreparation = false
-    @State private var notificationGoal: Goal?
     @State private var minutes = 25
     @State private var focusTags: [String] = []
     @State private var deletingRecord: FocusSession?
@@ -28,21 +26,20 @@ struct GoalListView: View {
     var body: some View {
         NavigationStack(path: $path) {
             TabView(selection: $tab) {
-                Group { if showingTimer { Color(.systemBackground) } else { focusPage } }.tabItem { Label("집중", systemImage: "timer") }.tag(WorkspaceTab.focus)
-                Group { if showingTimer { Color(.systemBackground) } else { goalsPage } }.tabItem { Label("목표", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }.tag(WorkspaceTab.goals)
-                Group { if showingTimer { Color(.systemBackground) } else { recordsPage } }.tabItem { Label("기록", systemImage: "chart.bar.xaxis") }.tag(WorkspaceTab.records)
+                Group { if coordinator.isTimerPresented { Color(.systemBackground) } else { focusPage } }.tabItem { Label("집중", systemImage: "timer") }.tag(WorkspaceTab.focus)
+                Group { if coordinator.isTimerPresented { Color(.systemBackground) } else { goalsPage } }.tabItem { Label("목표", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }.tag(WorkspaceTab.goals)
+                Group { if coordinator.isTimerPresented { Color(.systemBackground) } else { recordsPage } }.tabItem { Label("기록", systemImage: "chart.bar.xaxis") }.tag(WorkspaceTab.records)
             }
-            .accessibilityHidden(showingTimer || creating || editing != nil || preparing != nil)
+            .accessibilityHidden(coordinator.isTimerPresented || creating || editing != nil || preparing != nil)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: UUID.self) { id in
                 if let goal = goals.first(where: { $0.id == id }) { JourneyDetailView(goal: goal) }
                 else { ContentUnavailableView("목표 없음", systemImage: "flag") }
             }
-            .navigationDestination(item: $notificationGoal) { JourneyDetailView(goal: $0) }
             .onChange(of: GoalNavigation.shared.requestedGoalID, initial: true) { _, id in
                 guard let id else { return }
                 if let goal = goals.first(where: { $0.id == id }) {
-                    tab = .goals; notificationGoal = goal
+                    tab = .goals; path = [goal.id]
                     if let session = coordinator.active {
                         GoalNavigation.shared.focusNotice = "\(goal.title) 시작 알림 · 현재 집중 종료 후 확인"
                         if session.station?.goal?.id == goal.id { GoalNavigation.shared.focusNotice = nil }
@@ -52,16 +49,16 @@ struct GoalListView: View {
             }
             .onChange(of: GoalNavigation.shared.requestedFocusHome, initial: true) { _, requested in
                 guard requested else { return }
-                tab = .focus; path = NavigationPath(); notificationGoal = nil
-                if coordinator.active != nil { showingTimer = true }
+                tab = .focus; path = []
+                coordinator.openFocus(sessionID: GoalNavigation.shared.requestedSessionID)
+                GoalNavigation.shared.requestedSessionID = nil
                 GoalNavigation.shared.requestedFocusHome = false
             }
             .sheet(isPresented: $creating) { GoalEditorView(goal: nil, nextOrder: goals.count) }
             .sheet(item: $editing) { GoalEditorView(goal: $0) }
             .sheet(item: $preparing, onDismiss: {
-                if startAfterPreparation { startAfterPreparation = false; showingTimer = true }
+                if startAfterPreparation { startAfterPreparation = false; coordinator.isTimerPresented = true }
             }) { FocusPreparationView(goal: $0, onStarted: { startAfterPreparation = true }) }
-            .fullScreenCover(isPresented: $showingTimer) { NavigationStack { FocusTimerView() } }
             .confirmationDialog("목표를 삭제할까요?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
                 Button("삭제", role: .destructive) {
                     if let goal = deleting { _ = coordinator.deleteGoal(goal) }
@@ -75,7 +72,7 @@ struct GoalListView: View {
                 }.accessibilityIdentifier("confirmRecordDeletion")
             } message: { Text("집중 시간 합계에서도 제외됩니다.") }
             .sheet(item: $editingRecord) { session in RecordTagsEditor(session: session) }
-            .alert("변경하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
+            .alert("변경하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil && !coordinator.isTimerPresented && !creating && editing == nil && preparing == nil && path.isEmpty }, set: { if !$0 { coordinator.errorMessage = nil } })) {
                 Button("확인") { coordinator.errorMessage = nil }
             } message: { Text(coordinator.errorMessage ?? "") }
         }
@@ -88,7 +85,7 @@ struct GoalListView: View {
                     activeFocus(session)
                 } else {
                     FreeFocusSetup(minutes: $minutes, showsStartButton: false) {
-                        if coordinator.startFree(duration: Double(minutes) * 60, tags: focusTags) { showingTimer = true }
+                        if coordinator.startFree(duration: Double(minutes) * 60, tags: focusTags) { coordinator.isTimerPresented = true }
                     }
                 }
                 if coordinator.active == nil { TagSelectionButton(tags: $focusTags) }
@@ -114,7 +111,7 @@ struct GoalListView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if coordinator.active == nil {
                     JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
-                        if coordinator.startFree(duration: Double(minutes) * 60, tags: focusTags) { showingTimer = true }
+                        if coordinator.startFree(duration: Double(minutes) * 60, tags: focusTags) { coordinator.isTimerPresented = true }
                     }.accessibilityIdentifier("startFreeFocus")
                         .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 16).background(.bar)
                 }
@@ -182,7 +179,7 @@ struct GoalListView: View {
             KoreanText(session.displayGoal, style: .title2, weight: .semibold)
             Text(FocusFormat.clock(session.remaining(at: coordinator.now))).font(.system(size: 64, weight: .light, design: .rounded))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-            JourneyPrimaryButton(title: "계속", symbol: "play.fill") { showingTimer = true }.accessibilityIdentifier("activeSession")
+            JourneyPrimaryButton(title: "계속", symbol: "play.fill") { coordinator.isTimerPresented = true }.accessibilityIdentifier("activeSession")
         }.padding(24).background(.background, in: RoundedRectangle(cornerRadius: 28))
     }
     private func goalCard(_ goal: Goal) -> some View {

@@ -54,6 +54,14 @@ struct FocusTimerView: View {
                         if let notice = GoalNavigation.shared.focusNotice {
                             KoreanText(notice, style: .footnote, color: .secondaryLabel, alignment: .center)
                         }
+                        #if DEBUG
+                        if ProcessInfo.processInfo.arguments.contains("-completion-alert-testing") {
+                            Text(coordinator.completionAlertDiagnostics).font(.caption2).accessibilityIdentifier("endAlertDiagnostics")
+                        }
+                        #endif
+                        if let notice = coordinator.completionAlertMessage {
+                            KoreanText(notice, style: .footnote, color: .secondaryLabel, alignment: .center)
+                        }
                         if let message = coordinator.activityMessage {
                             KoreanText(message, style: .footnote, color: .secondaryLabel, alignment: .center)
                         }
@@ -132,6 +140,9 @@ struct FocusTimerView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Toggle("화면 켜두기", isOn: $keepScreenAwake)
+                        if let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
+                            Link("알림 설정", destination: settings)
+                        }
                     } label: {
                         Image(systemName: keepScreenAwake ? "sun.max.fill" : "moon")
                     }.accessibilityLabel("집중 화면 설정")

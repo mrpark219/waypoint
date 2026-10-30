@@ -3,27 +3,44 @@ import SwiftData
 import Observation
 import ActivityKit
 import WidgetKit
+import UserNotifications
 
 @MainActor @Observable final class FocusCoordinator {
     private let context: ModelContext
     private let externalIntegration: Bool
+    var isTimerPresented = false
     var active: FocusSession?
     var lastSession: FocusSession?
     var now: Date = .now
     var lastOutcome = ""
     var errorMessage: String?
     var activityMessage: String?
+    var completionAlertMessage: String?
+    #if DEBUG
+    var completionAlertDiagnostics = ""
+    #endif
+    var appIsActive = true
     var liveActivityCount = 0
     private var publishedMinute: Int?
     private var activityTask: Task<Void, Never>?
     private var reminderTask: Task<String?, Never>?
     private let reminderClient: any GoalReminderClient
     private let reminderIntegration: Bool
+    private let endAlertClient: any FocusEndAlertClient
+    private let endAlertIntegration: Bool
+    private let completionFeedback: (any FocusCompletionFeedbackClient)?
+    private var endAlertTask: Task<String?, Never>?
 
-    init(context: ModelContext, externalIntegration: Bool = true, reminderClient: (any GoalReminderClient)? = nil) {
+    init(context: ModelContext, externalIntegration: Bool = true, reminderClient: (any GoalReminderClient)? = nil, endAlertClient: (any FocusEndAlertClient)? = nil, completionFeedback: (any FocusCompletionFeedbackClient)? = nil) {
         self.context = context; self.externalIntegration = externalIntegration
         self.reminderClient = reminderClient ?? SystemGoalReminderClient()
         self.reminderIntegration = externalIntegration || reminderClient != nil
+        self.endAlertClient = endAlertClient ?? SystemFocusEndAlertClient()
+        self.endAlertIntegration = externalIntegration || endAlertClient != nil
+        self.completionFeedback = completionFeedback ?? (externalIntegration ? FocusCompletionFeedback.shared : nil)
+        #if DEBUG
+        completionAlertDiagnostics = "integration:\(endAlertIntegration)"
+        #endif
     }
 
     @discardableResult
@@ -48,6 +65,16 @@ import WidgetKit
             if let expired { recordOutcome(expired) }
             publish(at: date, ending: expired)
         } catch { errorMessage = "집중 기록을 복원하지 못했습니다: \(error.localizedDescription)" }
+    }
+    func openFocus(sessionID: UUID? = nil) {
+        recover()
+        if active != nil { isTimerPresented = true; return }
+        guard let sessionID else { return }
+        do {
+            if let session = try context.fetch(FetchDescriptor<FocusSession>()).first(where: { $0.id == sessionID }) {
+                recordOutcome(session); isTimerPresented = true
+            }
+        } catch { errorMessage = "집중 기록을 열지 못했습니다." }
     }
     func depart(_ station: Station) {
         guard active == nil, let goal = station.goal else { return }
@@ -80,7 +107,7 @@ import WidgetKit
         session.tags = tags
         guard save({ context.insert(session) }) else { return false }
         GoalNavigation.shared.focusNotice = nil
-        now = date; active = session; lastSession = nil; publish(at: date)
+        now = date; active = session; lastSession = nil; publish(at: date, requestCompletionPermission: true)
         return true
     }
     /// The explicit boarding action departs and starts a session in one save.
@@ -108,7 +135,7 @@ import WidgetKit
             context.insert(session)
         }) else { return false }
         GoalNavigation.shared.focusNotice = nil
-        now = date; active = session; lastSession = nil; publish(at: date)
+        now = date; active = session; lastSession = nil; publish(at: date, requestCompletionPermission: true)
         return true
     }
     @discardableResult
@@ -246,7 +273,13 @@ import WidgetKit
     func tick(at date: Date = .now) {
         now = date
         if let active, active.state == .running {
-            if active.remaining(at: date) <= 0 { finish(at: date) }
+            if active.remaining(at: date) <= 0 {
+                let deadline = active.projectedEnd(at: date)
+                finish(at: date)
+                if active.state == .completed, appIsActive, date.timeIntervalSince(deadline) <= 2 {
+                    completionFeedback?.notify(sessionID: active.id)
+                }
+            }
             else {
                 let minute = Int(active.elapsed(at: date) / 60)
                 if publishedMinute != minute { publishedMinute = minute; publish(at: date) }
@@ -297,7 +330,10 @@ import WidgetKit
         return .init(goal: goal.title, station: station?.name ?? "목적지 도착", segment: station?.state.title ?? "완료",
                      progress: goal.progress(at: date), focusedSeconds: goal.focusedSeconds(at: date), todaySeconds: today, generatedAt: date)
     }
-    func publish(at date: Date = .now, ending: FocusSession? = nil) {
+    func publish(at date: Date = .now, ending: FocusSession? = nil, requestCompletionPermission: Bool = false) {
+        if endAlertIntegration {
+            Task { @MainActor [weak self] in _ = await self?.synchronizeEndAlert(requestPermission: requestCompletionPermission, at: date) }
+        }
         if reminderIntegration { Task { @MainActor [weak self] in _ = await self?.synchronizeReminders() } }
         guard externalIntegration else { return }
         if let url = SnapshotStore.sharedURL {
@@ -315,6 +351,35 @@ import WidgetKit
             self.activityMessage = await ActivityDriver.synchronize(sessionID: sessionID, state: state, finalID: finalID, finalState: finalState)
             self.liveActivityCount = Activity<FocusAttributes>.activities.count
         }
+    }
+    @discardableResult
+    func synchronizeEndAlert(requestPermission: Bool = false, at date: Date = .now) async -> String? {
+        guard endAlertIntegration else { return nil }
+        #if DEBUG
+        completionAlertDiagnostics = "scheduling"
+        #endif
+        let previous = endAlertTask
+        let plan = active.flatMap { session -> FocusEndAlertPlan? in
+            guard session.state == .running else { return nil }
+            return .init(sessionID: session.id, goal: session.displayGoal, end: session.projectedEnd(at: date))
+        }
+        let client = endAlertClient
+        let task = Task { @MainActor in
+            _ = await previous?.value
+            return await client.synchronize(plan: plan, requestPermission: requestPermission, at: date)
+        }
+        endAlertTask = task
+        let notice = await task.value
+        completionAlertMessage = notice
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-completion-alert-testing") {
+            let center = UNUserNotificationCenter.current()
+            let status = await center.notificationSettings().authorizationStatus.rawValue
+            let pending = await center.pendingNotificationRequests().filter { $0.identifier == FocusEndAlertPlan.identifier }.count
+            completionAlertDiagnostics = "authorization:\(status) pending:\(pending) \(notice ?? "")"
+        }
+        #endif
+        return notice
     }
     @discardableResult
     func synchronizeReminders(requestPermission: Bool = false, at date: Date = .now) async -> String? {

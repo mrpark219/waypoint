@@ -9,7 +9,6 @@ struct JourneyDetailView: View {
     @State private var completingStation: Station?
     @Environment(\.dismiss) private var dismiss
     @State private var preparing = false
-    @State private var timer = false
     @State private var startAfterPreparation = false
     @State private var showHistory = false
     @State private var revisitingStation: Station?
@@ -54,7 +53,6 @@ struct JourneyDetailView: View {
         .sheet(item: $revisitingStation, onDismiss: showPreparedTimer) { station in
             FocusPreparationView(goal: goal, stationOverride: station, revisiting: true, onStarted: { startAfterPreparation = true })
         }
-        .fullScreenCover(isPresented: $timer) { NavigationStack { FocusTimerView() } }
         .confirmationDialog("목표를 삭제할까요?", isPresented: $deleting, titleVisibility: .visible) {
             Button("목표 삭제", role: .destructive) { if coordinator.deleteGoal(goal) { dismiss() } }.accessibilityIdentifier("confirmGoalDeletion")
         } message: { Text("집중 기록은 남습니다.") }
@@ -67,12 +65,12 @@ struct JourneyDetailView: View {
                 completingStation = nil
             }
         } message: { Text("예상 시간을 채우지 않아도 다음 단계로 넘어갑니다.") }
-        .alert("변경하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
+        .alert("변경하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil && !coordinator.isTimerPresented && !editing && !preparing && revisitingStation == nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
             Button("확인") { coordinator.errorMessage = nil }
         } message: { Text(coordinator.errorMessage ?? "") }
     }
     private func showPreparedTimer() {
-        if startAfterPreparation { startAfterPreparation = false; timer = true }
+        if startAfterPreparation { startAfterPreparation = false; coordinator.isTimerPresented = true }
     }
     private var overview: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -137,7 +135,7 @@ struct JourneyDetailView: View {
     }
     @ViewBuilder private var bottomAction: some View {
         if coordinator.active != nil {
-            JourneyPrimaryButton(title: "집중으로 돌아가기", symbol: "timer") { timer = true }
+            JourneyPrimaryButton(title: "집중으로 돌아가기", symbol: "timer") { coordinator.isTimerPresented = true }
                 .padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
         } else if goal.boardingStation != nil {
             JourneyPrimaryButton(title: "집중", symbol: "play.fill") { preparing = true }

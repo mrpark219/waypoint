@@ -14,16 +14,19 @@ struct TodayFocusWidgetContent: View {
     let seconds: Double?
     private var minutes: String { seconds.map { String(max(0, Int($0 / 60))) } ?? "—" }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("오늘", systemImage: "timer").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            Spacer(minLength: 0)
-            Text(minutes).font(.system(size: 60, weight: .light, design: .rounded))
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
-                .widgetAccentable()
-            Text(seconds == nil ? "연결 필요" : "분 집중").font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).foregroundStyle(Color.primary)
+        GeometryReader { proxy in
+            VStack(alignment: .leading, spacing: 6) {
+                Text("오늘 집중").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(minutes).font(.system(size: min(56, proxy.size.height * 0.43), weight: .light, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).widgetAccentable()
+                if seconds == nil { Text("앱 열어 연결").font(.system(size: 11)).foregroundStyle(.secondary) }
+                else if seconds == 0 { Label("집중 시작", systemImage: "play.fill").font(.system(size: 12, weight: .medium)).foregroundStyle(WaypointStyle.accent) }
+                else { Text("분").font(.system(size: 12)).foregroundStyle(.secondary) }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }.foregroundStyle(Color.primary)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(seconds == nil ? "집중 기록 연결 필요" : "오늘 집중 \(minutes)분")
+            .accessibilityLabel(seconds == nil ? "앱을 열어 위젯 연결" : "오늘 집중 \(minutes)분. 집중 시작")
     }
 }
 
@@ -31,23 +34,52 @@ struct JourneyFocusWidgetContent: View {
     let snapshot: WidgetSnapshot
     let available: Bool
     var date: Date = .now
+    var darkSurface = false
+    private var primary: Color { darkSurface ? .white : .primary }
+    private var secondary: Color { darkSurface ? .white.opacity(0.6) : .secondary }
+    private var accent: Color { darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent }
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("집중", systemImage: "tram.fill").font(.caption).foregroundStyle(.secondary)
-            Text(available ? snapshot.goal : "연결 필요").font(.headline).lineLimit(2)
-            Spacer(minLength: 0)
-            if available {
-                if snapshot.sessionStatus == "running" || snapshot.sessionStatus == "paused" {
+        GeometryReader { proxy in
+            let active = available && snapshot.isFocusing(at: date)
+            let wide = proxy.size.width > 220
+            VStack(alignment: .leading, spacing: 6) {
+                if active {
+                    HStack(spacing: 5) {
+                        Image(systemName: snapshot.sessionStatus == "paused" ? "pause.fill" : "tram.fill").foregroundStyle(accent)
+                        Text(snapshot.goal).lineLimit(wide ? 2 : 1).truncationMode(.tail)
+                    }.font(.system(size: 13, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
                     Group {
                         if snapshot.sessionStatus == "running", let start = snapshot.sessionStart, let end = snapshot.sessionEnd {
                             FocusMinuteCountdown(start: start, end: end)
                         } else { Text("\(Int(ceil(snapshot.remaining(at: date) / 60)))분") }
-                    }.font(.title2.weight(.medium)).monospacedDigit()
-                } else { Text(FocusFormat.duration(snapshot.focusedSeconds)).font(.title3.weight(.medium)).monospacedDigit() }
-                JourneyTrainTrack(progress: snapshot.trainProgress(at: date))
-                if snapshot.station != snapshot.goal { Text(snapshot.station).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-            }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).foregroundStyle(Color.primary)
+                    }.font(.system(size: min(34, proxy.size.height * 0.28), weight: .light, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                    Spacer(minLength: 0)
+                    JourneyTrainTrack(progress: snapshot.trainProgress(at: date), darkSurface: darkSurface)
+                    if snapshot.station != snapshot.goal && proxy.size.height >= 120 && (!wide || proxy.size.height >= 145) {
+                        Text(snapshot.station).font(.system(size: 11)).foregroundStyle(secondary).lineLimit(1)
+                    }
+                } else {
+                    Text(available ? "오늘 집중" : "위젯 연결").font(.system(size: 12, weight: .medium)).foregroundStyle(secondary).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if available {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("\(max(0, Int(snapshot.today(at: date) / 60)))")
+                                .font(.system(size: min(42, proxy.size.height * 0.36), weight: .light, design: .rounded)).monospacedDigit()
+                                .lineLimit(1).minimumScaleFactor(0.5)
+                            Text("분").font(.system(size: 12)).foregroundStyle(secondary)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Label(available ? "집중 시작" : "앱 열기", systemImage: "play.fill")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(accent).lineLimit(1)
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }.foregroundStyle(primary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(available && snapshot.isFocusing(at: date)
+                                ? "\(snapshot.goal), \(snapshot.station), 남은 시간 \(Int(ceil(snapshot.remaining(at: date) / 60)))분"
+                                : available ? "오늘 집중 \(Int(snapshot.today(at: date) / 60))분, 집중 시작" : "앱을 열어 위젯 연결")
     }
 }
 

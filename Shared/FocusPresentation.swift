@@ -37,6 +37,9 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
 }
 
 extension WidgetSnapshot {
+    func isFocusing(at date: Date) -> Bool {
+        sessionStatus == "paused" || (sessionStatus == "running" && (sessionEnd ?? .distantPast) > date)
+    }
     func remaining(at date: Date) -> Double {
         if sessionStatus == "running", let sessionEnd { return max(0, sessionEnd.timeIntervalSince(date)) }
         return max(0, sessionRemaining ?? 0)

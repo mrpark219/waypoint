@@ -726,6 +726,73 @@ struct WaypointTests {
         #expect(FocusFormat.compactClock(28800).count == 6)
     }
 
+    @Test func focusEndRequestIncludesSoundAndSessionRoute() throws {
+        let id = UUID()
+        let plan = FocusEndAlertPlan(sessionID: id, goal: "기획", end: base.addingTimeInterval(120))
+        let request = plan.request(at: base)
+        #expect(request.identifier == FocusEndAlertPlan.identifier && request.content.sound != nil)
+        #expect(request.content.body == "기획")
+        #expect((request.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval == 120)
+        #expect(request.content.userInfo["sessionID"] as? String == id.uuidString)
+        #expect(Bundle.main.url(forResource: "focus-end", withExtension: "wav") != nil)
+        GoalNavigation.shared.open(plan.url)
+        #expect(GoalNavigation.shared.requestedFocusHome && GoalNavigation.shared.requestedSessionID == id)
+        GoalNavigation.shared.requestedFocusHome = false; GoalNavigation.shared.requestedSessionID = nil
+    }
+    @Test func focusEndAlarmFollowsPauseResumeExtensionAndFinish() async throws {
+        let store = try container(); let client = RecordingEndAlertClient()
+        let coordinator = FocusCoordinator(context: store.mainContext, externalIntegration: false, endAlertClient: client)
+        #expect(coordinator.startFree(duration: 120, at: base))
+        _ = await coordinator.synchronizeEndAlert(at: base)
+        #expect(await client.latest()?.end == base.addingTimeInterval(120))
+        coordinator.pause(at: base.addingTimeInterval(30))
+        _ = await coordinator.synchronizeEndAlert(at: base.addingTimeInterval(30))
+        #expect(await client.latest() == nil)
+        coordinator.resume(at: base.addingTimeInterval(100))
+        _ = await coordinator.synchronizeEndAlert(at: base.addingTimeInterval(100))
+        #expect(await client.latest()?.end == base.addingTimeInterval(190))
+        #expect(coordinator.extendActive(minutes: 5, at: base.addingTimeInterval(110)))
+        _ = await coordinator.synchronizeEndAlert(at: base.addingTimeInterval(110))
+        #expect(await client.latest()?.end == base.addingTimeInterval(490))
+        coordinator.finish(cancelled: true, at: base.addingTimeInterval(120))
+        _ = await coordinator.synchronizeEndAlert(at: base.addingTimeInterval(120))
+        #expect(await client.latest() == nil)
+    }
+    @Test func timedCompletionFeedbackDoesNotRepeatOrPlayForOldRecovery() throws {
+        let store = try container(); let feedback = RecordingCompletionFeedback()
+        let coordinator = FocusCoordinator(context: store.mainContext, externalIntegration: false, completionFeedback: feedback)
+        #expect(coordinator.startFree(duration: 60, at: base))
+        coordinator.tick(at: base.addingTimeInterval(60)); coordinator.tick(at: base.addingTimeInterval(61))
+        coordinator.recover(at: base.addingTimeInterval(120))
+        #expect(feedback.ids.count == 1)
+        #expect(coordinator.startFree(duration: 60, at: base.addingTimeInterval(200)))
+        coordinator.appIsActive = false; coordinator.tick(at: base.addingTimeInterval(260))
+        #expect(feedback.ids.count == 1)
+        #expect(coordinator.startFree(duration: 60, at: base.addingTimeInterval(300)))
+        coordinator.appIsActive = true; coordinator.tick(at: base.addingTimeInterval(600))
+        #expect(feedback.ids.count == 1)
+    }
+    @Test func repeatedFocusRoutesUseOnePresentationAndOneSession() throws {
+        let store = try container(); let coordinator = FocusCoordinator(context: store.mainContext, externalIntegration: false)
+        #expect(coordinator.startFree(duration: 600, at: .now))
+        let id = try #require(coordinator.active?.id)
+        coordinator.openFocus(sessionID: id); coordinator.openFocus(sessionID: id)
+        #expect(coordinator.isTimerPresented)
+        #expect(try store.mainContext.fetchCount(FetchDescriptor<FocusSession>()) == 1)
+        coordinator.finish(); coordinator.isTimerPresented = false
+        coordinator.openFocus(sessionID: id)
+        #expect(coordinator.isTimerPresented && coordinator.lastSession?.id == id)
+    }
+    @Test func idleAndExpiredWidgetsDoNotAdvertiseRunningFocus() {
+        var snapshot = WidgetSnapshot.empty
+        #expect(!snapshot.isFocusing(at: base))
+        snapshot.sessionStatus = "running"; snapshot.sessionEnd = base.addingTimeInterval(60)
+        #expect(snapshot.isFocusing(at: base))
+        #expect(!snapshot.isFocusing(at: base.addingTimeInterval(60)))
+        snapshot.sessionStatus = "paused"
+        #expect(snapshot.isFocusing(at: base.addingTimeInterval(100)))
+    }
+
 }
 
 private actor RecordingReminderClient: GoalReminderClient {
@@ -740,4 +807,16 @@ private actor RecordingReminderClient: GoalReminderClient {
         return .init(states: values, notice: allowed ? nil : "알림 권한이 없습니다")
     }
 
+}
+
+private actor RecordingEndAlertClient: FocusEndAlertClient {
+    private var plan: FocusEndAlertPlan?
+    func synchronize(plan: FocusEndAlertPlan?, requestPermission: Bool, at date: Date) async -> String? {
+        self.plan = plan; return nil
+    }
+    func latest() -> FocusEndAlertPlan? { plan }
+}
+@MainActor private final class RecordingCompletionFeedback: FocusCompletionFeedbackClient {
+    var ids: [UUID] = []
+    func notify(sessionID: UUID) { if !ids.contains(sessionID) { ids.append(sessionID) } }
 }
