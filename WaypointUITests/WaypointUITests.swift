@@ -380,4 +380,12 @@ final class WaypointUITests: XCTestCase {
         }
     }
 
+    @MainActor func testStandbyLongMinutesLayout() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-live-layout-preview", "-live-preview-state", "long"]
+        app.launch()
+        XCTAssertTrue(app.scrollViews["livePreviewGallery"].waitForExistence(timeout: 5))
+        capture("8시간 초 단위 Island와 분 단위 StandBy", app: app)
+    }
+
 }

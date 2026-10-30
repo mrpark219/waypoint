@@ -13,7 +13,7 @@ struct SystemSurfaceReview: View {
     }
     private var darkPreview: Bool { surface == "standby" || ProcessInfo.processInfo.arguments.contains("-surface-dark-review") }
     private var state: FocusAttributes.ContentState {
-        .init(goal: "자유 집중", segment: "25분", station: "자유 집중", remainingSeconds: 1472,
+        .init(goal: "앱 출시 준비", segment: "기획 → 화면 설계", station: "화면 설계", remainingSeconds: 1472,
               timerStart: .now.addingTimeInterval(-28), timerEnd: .now.addingTimeInterval(1472), paused: false, finished: false,
               progress: 28 / 1500, sessionProgress: 28 / 1500, sessionStatus: "running", focusedSeconds: 28)
     }
@@ -41,6 +41,7 @@ struct SystemSurfaceReview: View {
                 }.padding(.horizontal, 24).padding(.vertical, 16)
             }
         }.foregroundStyle(Color.primary).preferredColorScheme(darkPreview ? .dark : .light)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("systemSurfaceReview")
     }
     private var island: some View {
@@ -110,12 +111,12 @@ struct SystemSurfaceReview: View {
     private var standby: some View {
         VStack(spacing: 12) {
             Text("StandBy · 레이아웃 미리보기").font(.caption).foregroundStyle(.secondary)
-            HStack(spacing: 52) {
+            HStack(spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("9:41").font(.system(size: 104, weight: .ultraLight, design: .rounded)).monospacedDigit()
+                    Text("9:41").font(.system(size: 72, weight: .ultraLight, design: .rounded)).monospacedDigit()
                     Text("10월 28일 수요일").font(.subheadline).foregroundStyle(.secondary)
                 }
-                TodayFocusWidgetContent(seconds: 4320).frame(width: 170, height: 170).padding(24)
+                LiveJourneyView(state: state, previewFullscreen: true).frame(width: 440, height: 240)
                     .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 24))
             }
             Text("샘플 데이터 · 실제 시스템 캡처 아님").font(.caption2).foregroundStyle(.secondary)

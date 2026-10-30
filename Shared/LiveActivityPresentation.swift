@@ -72,13 +72,16 @@ struct LiveCountdown: View {
     let state: FocusAttributes.ContentState
     var stale = false
     var compact = false
+    var minutePrecision = false
     var body: some View {
         let phase = state.phase(stale: stale)
         Group {
             switch phase {
             case .running:
-                Text(timerInterval: state.timerRange, countsDown: true, showsHours: true)
-            case .paused: Text(FocusFormat.clock(state.remainingSeconds))
+                if minutePrecision {
+                    FocusMinuteCountdown(start: state.timerStart, end: state.timerEnd)
+                } else { Text(timerInterval: state.timerRange, countsDown: true, showsHours: !compact) }
+            case .paused: Text(minutePrecision ? "\(Int(ceil(max(0, state.remainingSeconds) / 60)))분" : compact ? FocusFormat.compactClock(state.remainingSeconds) : FocusFormat.clock(state.remainingSeconds))
             case .expired: Text(compact ? "확인" : "00:00")
             case .cancelled: Text(compact ? "취소" : "—")
             case .completed, .stopped:
@@ -116,9 +119,9 @@ struct LiveExpandedDetails: View {
     var stale = false
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(state.station).font(.headline).lineLimit(1).truncationMode(.middle)
-            if state.goal != state.station { Text(state.goal).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
-            LiveSessionProgress(state: state, stale: stale)
+            Text(state.station).font(.system(size: 16, weight: .semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            if state.goal != state.station { Text(state.goal).font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).lineLimit(1) }
+            JourneyTrainTrack(progress: state.phase(stale: stale) == .expired ? 1 : state.savedSessionProgress, darkSurface: true)
         }.foregroundStyle(.white).padding(.top, 4)
     }
 }
@@ -131,40 +134,25 @@ struct LiveJourneyView: View {
     var body: some View {
         let large = fullscreen || previewFullscreen
         let dark = large || colorScheme == .dark
-        let primary = dark ? Color.white : Color.primary
-        let secondary = dark ? Color.white.opacity(0.7) : Color.secondary
-        let phase = state.phase(stale: stale)
-        VStack(alignment: .leading, spacing: large ? 18 : 12) {
-            if large {
-                LiveStatusLabel(darkSurface: dark, state: state, stale: stale).font(.headline)
-                LiveCountdown(state: state, stale: stale)
-                    .font(.system(size: 72, weight: .medium, design: .rounded))
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                Text(state.station).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
-                if state.goal != state.station { Text(state.goal).font(.subheadline).foregroundStyle(secondary).lineLimit(1) }
-            } else {
-                HStack {
-                    LiveStatusLabel(darkSurface: dark, state: state, stale: stale).font(.caption.weight(.semibold))
-                    Spacer()
-                    Text("Waypoint").font(.caption2).foregroundStyle(secondary)
-                }
-                HStack(alignment: .center, spacing: 16) {
-                    LiveCountdown(state: state, stale: stale)
-                        .font(.system(.title, design: .rounded).weight(.semibold))
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(width: 138, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(state.station).font(.headline).lineLimit(1).truncationMode(.middle)
-                        if state.goal != state.station { Text(state.goal).font(.caption).foregroundStyle(secondary).lineLimit(1) }
-                    }.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped()
-                }
+        let secondary = dark ? Color.white.opacity(0.6) : Color.secondary
+        VStack(alignment: .leading, spacing: large ? 24 : 14) {
+            HStack(alignment: .top, spacing: 20) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(state.phase(stale: stale).title).font(.system(size: 12, weight: .medium)).foregroundStyle(secondary)
+                    Text(state.goal).font(.system(size: large ? 24 : 16, weight: .semibold))
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    if state.goal != state.station {
+                        Text(state.station).font(.system(size: large ? 16 : 11)).foregroundStyle(secondary).lineLimit(1)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                LiveCountdown(state: state, stale: stale, compact: true, minutePrecision: large)
+                    .font(.system(size: large ? 64 : 32, weight: .light, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.35)
+                    .frame(width: large ? 190 : 100, alignment: .trailing)
             }
-            LiveSessionProgress(darkSurface: dark, state: state, stale: stale)
-            if large || phase == .expired {
-                Text(phase == .expired ? "집중 종료 · 앱에서 기록 확인" : state.segment)
-                    .font(.caption).foregroundStyle(secondary).lineLimit(1).truncationMode(.middle)
-            }
-        }.foregroundStyle(primary).padding(large ? 24 : 16)
+            JourneyTrainTrack(progress: state.phase(stale: stale) == .expired ? 1 : state.savedSessionProgress,
+                              darkSurface: dark, large: large)
+        }.foregroundStyle(dark ? Color.white : Color.primary).padding(large ? 28 : 18)
     }
 }
 

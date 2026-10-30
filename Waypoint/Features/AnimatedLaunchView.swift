@@ -56,7 +56,7 @@ struct LaunchRailArtwork: View {
     private let ink = Color.white
     var body: some View {
         ZStack {
-            WaypointStyle.accent
+            Color(red: 37 / 255, green: 39 / 255, blue: 37 / 255)
             ForEach(0..<2) { side in
                 LaunchRail(side: side).trim(from: 0, to: min(1, max(0, rails)))
                     .stroke(ink, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))

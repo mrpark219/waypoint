@@ -90,3 +90,17 @@
 - 구간의 여백은 예상 분 수에 비례합니다. 조기 완료한 단계는 실제 집중 시간을 거리 기준으로 사용합니다. 짧은 구간과 긴 글씨의 가독성을 위해 최소 여백 24pt 및 텍스트 높이는 보장합니다. 지리적 거리가 아닌 집중 시간의 시각화입니다.
 
 검증: 단위·저장소 테스트 44개 통과. 목표의 25초 잔여 시간을 그대로 시작/완료하는 것과 조기 완료 시 구간 축소를 검증했습니다. 자유 집중 회귀 및 긴 역 이름의 기본/최대 글씨 입력→노선→남은 시간 시작 UI 테스트가 통과했습니다. 최대 글씨 편집 중 키보드가 입력란 이동을 방해하는 문제를 확인해 ‘입력 완료’ 도구를 추가했습니다. 결과: `/private/tmp/WaypointRemainingRoute.xcresult`(단위·자유 집중), `/private/tmp/WaypointRemainingKeyboard.xcresult`(최종 긴 이름 UI).
+
+## 2026-10-30 시스템 표시·공유 연동 검증
+
+- 사용자가 연 iPhone 18 Pro(iOS 27.0)에서 직접 집중을 시작하고, 홈의 작은 Island와 길게 눌러 펼친 Island를 각각 확인했습니다. 실제 Device Hub 화면에서 초가 바뀌고 기차/시간이 잘리지 않는 것을 확인했습니다. 최대 8시간은 `480:00` 형식으로 6자에 들어갑니다.
+- 잠금 Live Activity는 목표를 주 정보로, 단계를 보조 정보로 두고 가로 철로를 표시합니다. FocusFlight 공식 소개의 이동 중심 경험을 참고하되 Waypoint의 기차·목표 관계를 유지합니다. 참고: https://apps.apple.com/us/app/focusflight-deepfocus-timer/id6648771147
+- StandBy에서만 분 단위 시스템 타이머를 사용합니다. 한국어 locale을 명시해 `479 minutes`처럼 길어지는 표기를 피하고, 가로 구성에서 목표·단계·기차를 함께 표시합니다.
+- StandBy 위젯은 1시간 분량의 분 단위 타임라인을 미리 제공하고 종료 시각과 다음 자정 항목을 포함합니다. 실제 갱신 시각은 WidgetKit 예산에 따라 늦어질 수 있습니다. 앱이 닫혀 있어도 타임라인에서 남은 시간·기차 위치·오늘 합계를 계산합니다. 전체 화면 Live Activity의 기차는 앱이 제공하는 활동 상태 갱신을 따르며, 앱이 완전히 정지된 실기기에서 지속적으로 위치를 갱신하려면 별도 ActivityKit 업데이트 전략이 필요합니다.
+- 연결 실패 원인은 공유 ID가 실제 Info.plist에 없고 그룹 권한도 연결되지 않았던 것입니다. 앱·확장에 동일한 `group.com.mrpark219.waypoint`를 시뮬레이터 조건부로 연결했습니다. 실제 공유 컨테이너와 스냅샷 파일을 확인하고 홈에 ‘집중 기록’ 위젯을 추가해 실제 데이터를 확인했습니다.
+- 시뮬레이터에는 `com.waypoint.Waypoint`(예전 앱, ‘나의 여정’ 위젯)와 `com.mrpark219.waypoint`(현재 앱, ‘집중 기록’ 위젯)가 함께 있습니다. 예전 앱/데이터는 삭제하지 않았습니다.
+- 실기기는 등록된 App Group과 양쪽 타깃의 provisioning/entitlements가 필요합니다. 지원되는 개발팀에서 `Configuration/AppGroups.xcconfig`를 양쪽 타깃 구성에 적용하거나 Xcode Signing & Capabilities에서 같은 그룹을 연결합니다. 무료 개인 팀 설치를 막지 않도록 실기기 그룹 권한은 자동으로 켜지 않았습니다.
+- 검정 앱 아이콘은 유지했고 시작 화면의 정적 차창 SVG와 애니메이션 차창도 같은 검정으로 맞췄습니다.
+- 검증: 단위/저장소 테스트 48개 통과(실제 시뮬레이터 공유 컨테이너 읽기·쓰기, 이전 스냅샷 호환, 자정 분할, 일시정지/종료, 분 단위 경로 및 8시간 형식). 상태별 Live Activity 7개·검정 시작 화면 light/dark·홈 위젯·시스템 4종 미리보기 및 최종 긴 분 표기 UI 테스트 통과.
+- 결과: `/private/tmp/WaypointSystemFinalValidation.xcresult`, `/private/tmp/WaypointSystemMinuteLayout.xcresult`, 상태/시작 화면은 `/private/tmp/WaypointSystemReviewTests.xcresult`. 마지막 결과의 최초 미리보기 실패는 루트 접근성 컨테이너를 명시해 해결했고 최종 결과가 통과했습니다.
+- 실제 충전/가로 거치 StandBy 활성화는 이 시뮬레이터에서 확인하지 못했습니다. 제공하는 StandBy 이미지는 공용 뷰의 명시적 레이아웃 미리보기입니다. `simctl io screenshot` 파일은 Island 합성 레이어를 누락해 실제 Island 증거로 사용하지 않았습니다.

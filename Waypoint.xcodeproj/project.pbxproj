@@ -41,6 +41,8 @@
             INFOPLIST_FILE = WaypointWidgets/Info.plist;
             INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
             INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
+				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
             IPHONEOS_DEPLOYMENT_TARGET = 18.0;
             LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
             PRODUCT_BUNDLE_IDENTIFIER = com.waypoint.Waypoint.widgets;
@@ -65,6 +67,8 @@
             INFOPLIST_FILE = WaypointWidgets/Info.plist;
             INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
             INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
+				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
             IPHONEOS_DEPLOYMENT_TARGET = 18.0;
             LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
             PRODUCT_BUNDLE_IDENTIFIER = com.waypoint.Waypoint.widgets;
@@ -449,6 +453,8 @@
                 INFOPLIST_KEY_NSSupportsLiveActivities = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
                 INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
+				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -498,6 +504,8 @@
                 INFOPLIST_KEY_NSSupportsLiveActivities = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
                 INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
+				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

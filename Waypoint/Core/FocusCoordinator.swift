@@ -14,6 +14,7 @@ import WidgetKit
     var errorMessage: String?
     var activityMessage: String?
     var liveActivityCount = 0
+    private var publishedMinute: Int?
     private var activityTask: Task<Void, Never>?
     private var reminderTask: Task<String?, Never>?
     private let reminderClient: any GoalReminderClient
@@ -244,7 +245,13 @@ import WidgetKit
     }
     func tick(at date: Date = .now) {
         now = date
-        if let active, active.state == .running, active.remaining(at: date) <= 0 { finish(at: date) }
+        if let active, active.state == .running {
+            if active.remaining(at: date) <= 0 { finish(at: date) }
+            else {
+                let minute = Int(active.elapsed(at: date) / 60)
+                if publishedMinute != minute { publishedMinute = minute; publish(at: date) }
+            }
+        }
     }
     func content(for session: FocusSession, at date: Date = .now) -> FocusAttributes.ContentState {
         let station = session.station
@@ -261,6 +268,17 @@ import WidgetKit
                      sessionStatus: session.state.rawValue, focusedSeconds: session.elapsed(at: date))
     }
     func snapshot(at date: Date = .now) throws -> WidgetSnapshot {
+        var value = try baseSnapshot(at: date)
+        if let session = active {
+            value.sessionStart = date.addingTimeInterval(-session.elapsed(at: date))
+            value.sessionEnd = session.projectedEnd(at: date)
+            value.sessionStatus = session.state.rawValue
+            value.sessionProgress = session.elapsed(at: date) / session.plannedSeconds
+            value.sessionRemaining = session.remaining(at: date)
+        }
+        return value
+    }
+    private func baseSnapshot(at date: Date) throws -> WidgetSnapshot {
         let goals = try context.fetch(FetchDescriptor<Goal>(sortBy: [SortDescriptor(\.sortOrder), SortDescriptor(\.createdAt)]))
         let sessions = try context.fetch(FetchDescriptor<FocusSession>())
         let today = sessions.reduce(0) { $0 + $1.focusedSeconds(on: date, at: date) }

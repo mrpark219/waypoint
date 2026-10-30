@@ -45,8 +45,16 @@ struct LiveActivityPreviewGallery: View {
                 LiveJourneyView(state: sample, stale: key == "expired")
                     .background(WaypointStyle.liveBackground, in: RoundedRectangle(cornerRadius: 24))
                 Text("StandBy 전체 화면 구성").font(.caption).foregroundStyle(.secondary)
-                LiveJourneyView(state: sample, stale: key == "expired", previewFullscreen: true)
-                    .background(WaypointStyle.standbyBackground, in: RoundedRectangle(cornerRadius: 24))
+                Color.clear.aspectRatio(740.0 / 260, contentMode: .fit)
+                    .overlay {
+                        GeometryReader { geometry in
+                            LiveJourneyView(state: sample, stale: key == "expired", previewFullscreen: true)
+                                .frame(width: 740, height: 260)
+                                .background(WaypointStyle.standbyBackground, in: RoundedRectangle(cornerRadius: 24))
+                                .scaleEffect(geometry.size.width / 740)
+                                .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                        }
+                    }
             }.padding(20)
         }.background(Color(.systemGroupedBackground)).accessibilityIdentifier("livePreviewGallery")
     }

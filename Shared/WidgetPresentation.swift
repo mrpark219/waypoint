@@ -30,15 +30,22 @@ struct TodayFocusWidgetContent: View {
 struct JourneyFocusWidgetContent: View {
     let snapshot: WidgetSnapshot
     let available: Bool
+    var date: Date = .now
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("집중", systemImage: "tram.fill").font(.caption).foregroundStyle(.secondary)
             Text(available ? snapshot.goal : "연결 필요").font(.headline).lineLimit(2)
             Spacer(minLength: 0)
             if available {
-                Text(FocusFormat.duration(snapshot.focusedSeconds)).font(.title3.weight(.medium)).monospacedDigit()
-                ProgressView(value: snapshot.progress).tint(WaypointStyle.accent)
-                Text(snapshot.station).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                if snapshot.sessionStatus == "running" || snapshot.sessionStatus == "paused" {
+                    Group {
+                        if snapshot.sessionStatus == "running", let start = snapshot.sessionStart, let end = snapshot.sessionEnd {
+                            FocusMinuteCountdown(start: start, end: end)
+                        } else { Text("\(Int(ceil(snapshot.remaining(at: date) / 60)))분") }
+                    }.font(.title2.weight(.medium)).monospacedDigit()
+                } else { Text(FocusFormat.duration(snapshot.focusedSeconds)).font(.title3.weight(.medium)).monospacedDigit() }
+                JourneyTrainTrack(progress: snapshot.trainProgress(at: date))
+                if snapshot.station != snapshot.goal { Text(snapshot.station).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).foregroundStyle(Color.primary)
     }

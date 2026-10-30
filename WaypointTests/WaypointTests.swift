@@ -678,6 +678,54 @@ struct WaypointTests {
         #expect(RouteDistance.gap(seconds: 0, compact: true) >= 24)
     }
 
+    @Test func widgetMinuteTimelineMovesTrainAndStopsAtEnd() throws {
+        var snapshot = WidgetSnapshot.empty
+        snapshot.generatedAt = base; snapshot.sessionStart = base; snapshot.sessionEnd = base.addingTimeInterval(150)
+        snapshot.sessionStatus = "running"; snapshot.sessionRemaining = 150; snapshot.sessionProgress = 0
+        let dates = WidgetMinuteTimeline.dates(for: snapshot, from: base)
+        #expect(dates == dates.sorted() && Set(dates).count == dates.count)
+        #expect(dates.contains(base.addingTimeInterval(150)))
+        #expect(snapshot.trainProgress(at: base.addingTimeInterval(75)) == 0.5)
+        #expect(snapshot.trainProgress(at: base.addingTimeInterval(200)) == 1)
+        #expect(snapshot.remaining(at: base.addingTimeInterval(200)) == 0)
+        snapshot.sessionStatus = "paused"; snapshot.sessionProgress = 0.25; snapshot.sessionRemaining = 112
+        #expect(snapshot.trainProgress(at: base.addingTimeInterval(200)) == 0.25)
+        #expect(snapshot.remaining(at: base.addingTimeInterval(200)) == 112)
+    }
+    @Test func widgetProjectionSplitsMidnightWithoutCountingPausedTime() {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let midnight = calendar.startOfDay(for: base).addingTimeInterval(86400)
+        var snapshot = WidgetSnapshot.empty
+        snapshot.generatedAt = midnight.addingTimeInterval(-30); snapshot.todaySeconds = 300
+        snapshot.sessionStart = midnight.addingTimeInterval(-30); snapshot.sessionEnd = midnight.addingTimeInterval(90)
+        snapshot.sessionStatus = "running"
+        #expect(snapshot.today(at: midnight.addingTimeInterval(-10), calendar: calendar) == 320)
+        #expect(snapshot.today(at: midnight.addingTimeInterval(30), calendar: calendar) == 30)
+        #expect(snapshot.today(at: midnight.addingTimeInterval(300), calendar: calendar) == 90)
+        snapshot.sessionStatus = "paused"
+        #expect(snapshot.today(at: midnight.addingTimeInterval(30), calendar: calendar) == 0)
+    }
+    @Test func existingWidgetSnapshotAndConfiguredSimulatorSharingRemainReadable() throws {
+        let old = "{\"goal\":\"기존 목표\",\"station\":\"단계\",\"segment\":\"\",\"progress\":0.5,\"focusedSeconds\":60,\"todaySeconds\":60,\"generatedAt\":0}"
+        let decoded = try JSONDecoder().decode(WidgetSnapshot.self, from: Data(old.utf8))
+        #expect(decoded.goal == "기존 목표" && decoded.sessionStatus == nil)
+        #expect(decoded.trainProgress(at: base) == 0.5)
+        #if targetEnvironment(simulator)
+        let shared = try #require(SnapshotStore.sharedURL)
+        let temporary = shared.deletingLastPathComponent().appendingPathComponent("test-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        try SnapshotStore.write(decoded, to: temporary)
+        #expect(try SnapshotStore.read(from: temporary) == decoded)
+        #endif
+    }
+
+    @Test func islandCompactClockKeepsSecondsWithinSixCharacters() {
+        #expect(FocusFormat.compactClock(25) == "00:25")
+        #expect(FocusFormat.compactClock(3600) == "60:00")
+        #expect(FocusFormat.compactClock(28800) == "480:00")
+        #expect(FocusFormat.compactClock(28800).count == 6)
+    }
+
 }
 
 private actor RecordingReminderClient: GoalReminderClient {

@@ -17,15 +17,12 @@ struct JourneyProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) { completion(load()) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
         let entry = load()
-        var entries = [entry]
-        if let nextDay = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: entry.date)) {
-            var midnight = entry
-            midnight.date = nextDay
-            midnight.snapshot.todaySeconds = 0
-            entries.append(midnight)
+        let entries = WidgetMinuteTimeline.dates(for: entry.snapshot, from: entry.date).map { date in
+            SnapshotEntry(date: date, snapshot: entry.snapshot, shared: entry.shared, failed: entry.failed)
         }
-        completion(Timeline(entries: entries, policy: .after(.now.addingTimeInterval(30 * 60))))
+        completion(Timeline(entries: entries, policy: .after(entry.date.addingTimeInterval(3600))))
     }
+
     func load() -> SnapshotEntry {
         guard let url = SnapshotStore.sharedURL else { return .init(date: .now, snapshot: .empty, shared: false) }
         do { return .init(date: .now, snapshot: try SnapshotStore.read(from: url), shared: true) }
@@ -53,18 +50,21 @@ struct TodayWidget: Widget {
 struct SnapshotWidgetView: View {
     let entry: SnapshotEntry
     let today: Bool
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
     var body: some View {
         Group {
-            if today {
+            if !showsBackground {
+                StandbyFocusWidgetContent(snapshot: entry.snapshot, date: entry.date, available: available)
+            } else if today {
                 TodayFocusWidgetContent(seconds: available ? currentToday : nil)
             } else {
-                JourneyFocusWidgetContent(snapshot: entry.snapshot, available: available)
+                JourneyFocusWidgetContent(snapshot: entry.snapshot, available: available, date: entry.date)
             }
         }.widgetURL(URL(string: "waypoint://start"))
     }
     private var available: Bool { entry.shared && !entry.failed }
     private var currentToday: Double {
-        Calendar.current.isDate(entry.snapshot.generatedAt, inSameDayAs: entry.date) ? entry.snapshot.todaySeconds : 0
+        entry.snapshot.today(at: entry.date)
     }
 }
 
@@ -80,7 +80,7 @@ private struct LockWidgetEntryView: View {
     let entry: SnapshotEntry
     @Environment(\.widgetFamily) private var family
     var body: some View {
-        LockFocusWidgetContent(family: family, seconds: entry.shared && !entry.failed ? (Calendar.current.isDate(entry.snapshot.generatedAt, inSameDayAs: entry.date) ? entry.snapshot.todaySeconds : 0) : nil)
+        LockFocusWidgetContent(family: family, seconds: entry.shared && !entry.failed ? (entry.snapshot.today(at: entry.date)) : nil)
             .containerBackground(WaypointStyle.widgetBackground, for: .widget)
             .widgetURL(URL(string: "waypoint://start"))
     }
@@ -94,7 +94,7 @@ struct FocusLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    LiveStatusLabel(state: context.state, stale: context.isStale).font(.caption.weight(.semibold))
+                    LiveStatusLabel(state: context.state, stale: context.isStale).font(.caption.weight(.semibold)).lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     LiveCountdown(state: context.state, stale: context.isStale, compact: true)
@@ -107,8 +107,8 @@ struct FocusLiveActivity: Widget {
                 LiveStatusSymbol(state: context.state, stale: context.isStale)
             } compactTrailing: {
                 LiveCountdown(state: context.state, stale: context.isStale, compact: true)
-                    .font(.caption2.weight(.semibold)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.7).frame(width: 52)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.7).frame(width: 52, alignment: .trailing)
             } minimal: {
                 LiveStatusSymbol(state: context.state, stale: context.isStale)
             }
