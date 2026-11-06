@@ -94,7 +94,7 @@ struct FocusLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    LiveStatusLabel(state: context.state, stale: context.isStale).font(.caption.weight(.semibold)).lineLimit(1)
+                    LiveIslandStatusText(state: context.state, stale: context.isStale).font(.caption.weight(.semibold))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     LiveCountdown(state: context.state, stale: context.isStale, compact: true)

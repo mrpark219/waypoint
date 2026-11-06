@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct JourneyCard<Content: View>: View {
     @ViewBuilder var content: Content
@@ -30,6 +31,10 @@ struct JourneyPrimaryButton: View {
 struct FocusDurationPicker: View {
     @Binding var minutes: Int
     var remainingMinutes: Int?
+    var isSelected = true
+    var selectCustom: () -> Void = {}
+    @State private var input = ""
+    @FocusState private var editing: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .horizontal) {
@@ -42,13 +47,26 @@ struct FocusDurationPicker: View {
             HStack {
                 Text("직접 설정").foregroundStyle(.secondary)
                 Spacer()
-                TextField("분", value: $minutes, format: .number)
+                TextField("분", text: $input)
+                    .focused($editing)
                     .keyboardType(.numberPad).multilineTextAlignment(.trailing)
                     .frame(minWidth: 50, maxWidth: 80).textFieldStyle(.roundedBorder)
                     .accessibilityLabel("집중 시간, 분").accessibilityIdentifier("focusMinutes")
                 Text("분")
             }
         }
+        .onAppear { input = String(minutes) }
+        .onChange(of: input) { _, value in
+            guard editing else { return }
+            let parsed = Int(value) ?? 0
+            if parsed != minutes { minutes = parsed }
+        }
+        .onChange(of: minutes) { _, value in if !editing { input = String(value) } }
+        .onChange(of: editing) { _, focused in
+            if focused { selectCustom() }
+            else { input = String(minutes) }
+        }
+        .onChange(of: isSelected) { _, selected in if !selected { editing = false } }
     }
     private var presets: some View {
         HStack { preset(25); preset(50); preset(90)
@@ -58,11 +76,12 @@ struct FocusDurationPicker: View {
         }
     }
     private func preset(_ value: Int, title: String? = nil) -> some View {
-        Button { minutes = min(480, max(1, value)) } label: {
+        Button { editing = false; minutes = min(480, max(1, value)); selectCustom() } label: {
             Text(title ?? "\(value)분").font(.subheadline.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 12)
-                .background(minutes == value ? Color.accentColor : Color.accentColor.opacity(0.08), in: Capsule())
-                .foregroundStyle(minutes == value ? Color(.systemBackground) : Color.accentColor)
-        }.buttonStyle(.plain).accessibilityAddTraits(minutes == value ? .isSelected : [])
+                .background(isSelected && minutes == value ? Color.accentColor : Color.accentColor.opacity(0.08), in: Capsule())
+                .foregroundStyle(isSelected && minutes == value ? Color(.systemBackground) : Color.accentColor)
+        }.buttonStyle(.plain).accessibilityIdentifier("focusPreset\(value)")
+            .accessibilityAddTraits(isSelected && minutes == value ? .isSelected : [])
     }
 }
 
@@ -81,6 +100,9 @@ struct FocusPreparationView: View {
     var revisiting = false
     var onStarted: () -> Void
     private var selectedStation: Station? { stationOverride ?? goal.boardingStation }
+    private var durationIsValid: Bool {
+        useRemaining && !revisiting ? (selectedStation?.remaining() ?? 0) > 0 : (1...480).contains(minutes)
+    }
     @Environment(FocusCoordinator.self) private var coordinator
     @Environment(\.dismiss) private var dismiss
     @State private var minutes = 25
@@ -107,21 +129,34 @@ struct FocusPreparationView: View {
                             if !revisiting {
                                 Button { useRemaining = true } label: {
                                     Label("남은 시간 \(FocusFormat.clock(station.remaining()))", systemImage: useRemaining ? "checkmark.circle.fill" : "circle")
-                                        .font(.subheadline.weight(.medium)).frame(minHeight: 44)
-                                }.accessibilityIdentifier("useRemainingTime")
+                                        .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                        .padding(.horizontal, 12)
+                                        .background(Color.accentColor.opacity(useRemaining ? 0.10 : 0.03), in: RoundedRectangle(cornerRadius: 14))
+                                }.buttonStyle(.plain).foregroundStyle(useRemaining ? Color.accentColor : Color.primary)
+                                    .accessibilityIdentifier("useRemainingTime")
+                                    .accessibilityAddTraits(useRemaining ? .isSelected : [])
                             }
-                            FocusDurationPicker(minutes: Binding(get: { minutes }, set: { minutes = $0; useRemaining = false }))
-                            if (1...480).contains(minutes) {
+                            FocusDurationPicker(minutes: Binding(get: { minutes }, set: { minutes = $0; useRemaining = false }),
+                                                isSelected: !useRemaining || revisiting, selectCustom: { useRemaining = false })
+                            if durationIsValid {
                                 JourneyTimetableView(seconds: useRemaining && !revisiting ? station.remaining() : Double(minutes) * 60)
                             }
-                            if !(1...480).contains(minutes) { Text("1~480분으로 설정해 주세요.").font(.footnote).foregroundStyle(.red) }
+                            if !durationIsValid { Text("1~480분으로 설정해 주세요.").font(.footnote).foregroundStyle(.red) }
                         }
                     }
                 }.padding(24)
             }
             .background(Color(.systemBackground))
             .navigationTitle("집중").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("입력 완료") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }.accessibilityIdentifier("dismissFocusKeyboard")
+                }
+            }
             .safeAreaInset(edge: .bottom) {
                 if let station = selectedStation {
                     JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
@@ -132,7 +167,7 @@ struct FocusPreparationView: View {
                             onStarted(); dismiss()
                         }
                     }.accessibilityIdentifier("startFocus")
-                        .disabled(!(1...480).contains(minutes) || coordinator.active != nil)
+                        .disabled(!durationIsValid || coordinator.active != nil)
                         .padding(.horizontal, 24).padding(.vertical, 12).background(.bar)
                 }
             }

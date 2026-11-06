@@ -12,6 +12,7 @@ struct JourneyDetailView: View {
     @State private var startAfterPreparation = false
     @State private var showHistory = false
     @State private var revisitingStation: Station?
+    @State private var timeExtension: StationTimeExtensionRequest?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -59,12 +60,13 @@ struct JourneyDetailView: View {
         .confirmationDialog("목표를 완료할까요?", isPresented: $completing, titleVisibility: .visible) {
             Button("목표 완료") { _ = coordinator.completeGoal(goal) }.accessibilityIdentifier("confirmGoalCompletion")
         } message: { Text("남은 단계도 완료됩니다. 실제 집중 시간은 그대로 남습니다.") }
-        .confirmationDialog("이 단계를 완료할까요?", isPresented: Binding(get: { completingStation != nil }, set: { if !$0 { completingStation = nil } }), titleVisibility: .visible) {
+        .confirmationDialog("이 단계를 완료할까요?", isPresented: Binding(get: { completingStation != nil }, set: { if !$0 { completingStation = nil } }), titleVisibility: .visible, presenting: completingStation) { station in
             Button("단계 완료") {
-                if let station = completingStation { _ = coordinator.completeStation(station) }
+                _ = coordinator.completeStation(station)
                 completingStation = nil
             }
-        } message: { Text("예상 시간을 채우지 않아도 다음 단계로 넘어갑니다.") }
+        } message: { _ in Text("예상 시간을 채우지 않아도 다음 단계로 넘어갑니다.") }
+        .confirmStationTimeExtension($timeExtension, coordinator: coordinator)
         .alert("변경하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil && !coordinator.isTimerPresented && !editing && !preparing && revisitingStation == nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
             Button("확인") { coordinator.errorMessage = nil }
         } message: { Text(coordinator.errorMessage ?? "") }
@@ -121,7 +123,7 @@ struct JourneyDetailView: View {
                         if reached {
                             Button("한 번 더 집중", systemImage: "repeat") { revisitingStation = station }
                             ForEach([5, 15, 25], id: \.self) { minutes in
-                                Button("목표에 \(minutes)분 추가") { _ = coordinator.addStationTime(station, minutes: minutes) }
+                                Button("목표에 \(minutes)분 추가") { requestStationTimeExtension(station, minutes: minutes, coordinator: coordinator, request: $timeExtension) }
                                 .disabled(station.targetSeconds + Double(minutes) * 60 > 28800)
                         }
                         }

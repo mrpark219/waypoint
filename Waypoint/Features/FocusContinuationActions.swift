@@ -4,6 +4,7 @@ struct FocusContinuationActions: View {
     let session: FocusSession
     let prepare: (Station, Bool) -> Void
     @Environment(FocusCoordinator.self) private var coordinator
+    @State private var timeExtension: StationTimeExtensionRequest?
     var body: some View {
         if let station = session.station, let goal = station.goal {
             VStack(spacing: 14) {
@@ -17,13 +18,14 @@ struct FocusContinuationActions: View {
                 }
                 Menu {
                     ForEach([5, 15, 25], id: \.self) { minutes in
-                        Button("역 목표에 \(minutes)분 추가") { _ = coordinator.addStationTime(station, minutes: minutes) }
+                        Button("역 목표에 \(minutes)분 추가") { requestStationTimeExtension(station, minutes: minutes, coordinator: coordinator, request: $timeExtension) }
                             .disabled(station.targetSeconds + Double(minutes) * 60 > 28800)
                     }
                 } label: { Label("목표 시간 추가", systemImage: "plus.circle") }
                     .accessibilityIdentifier("addStationTime")
 
             }.frame(maxWidth: .infinity)
+                .confirmStationTimeExtension($timeExtension, coordinator: coordinator)
         }
     }
 }

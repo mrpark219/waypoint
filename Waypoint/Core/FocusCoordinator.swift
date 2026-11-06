@@ -30,6 +30,7 @@ import UserNotifications
     private let endAlertIntegration: Bool
     private let completionFeedback: (any FocusCompletionFeedbackClient)?
     private var endAlertTask: Task<String?, Never>?
+    private var endAlertRevision = 0
 
     init(context: ModelContext, externalIntegration: Bool = true, reminderClient: (any GoalReminderClient)? = nil, endAlertClient: (any FocusEndAlertClient)? = nil, completionFeedback: (any FocusCompletionFeedbackClient)? = nil) {
         self.context = context; self.externalIntegration = externalIntegration
@@ -272,6 +273,11 @@ import UserNotifications
     }
     func tick(at date: Date = .now) {
         now = date
+        #if DEBUG
+        if externalIntegration && ProcessInfo.processInfo.arguments.contains("-live-activity-testing") {
+            liveActivityCount = Activity<FocusAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }.count
+        }
+        #endif
         if let active, active.state == .running {
             if active.remaining(at: date) <= 0 {
                 let deadline = active.projectedEnd(at: date)
@@ -349,7 +355,7 @@ import UserNotifications
         activityTask = Task { @MainActor in
             await previous?.value
             self.activityMessage = await ActivityDriver.synchronize(sessionID: sessionID, state: state, finalID: finalID, finalState: finalState)
-            self.liveActivityCount = Activity<FocusAttributes>.activities.count
+            self.liveActivityCount = Activity<FocusAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }.count
         }
     }
     @discardableResult
@@ -358,6 +364,8 @@ import UserNotifications
         #if DEBUG
         completionAlertDiagnostics = "scheduling"
         #endif
+        endAlertRevision += 1
+        let revision = endAlertRevision
         let previous = endAlertTask
         let plan = active.flatMap { session -> FocusEndAlertPlan? in
             guard session.state == .running else { return nil }
@@ -370,13 +378,15 @@ import UserNotifications
         }
         endAlertTask = task
         let notice = await task.value
-        completionAlertMessage = notice
+        if endAlertRevision == revision { completionAlertMessage = notice }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-completion-alert-testing") {
             let center = UNUserNotificationCenter.current()
             let status = await center.notificationSettings().authorizationStatus.rawValue
             let pending = await center.pendingNotificationRequests().filter { $0.identifier == FocusEndAlertPlan.identifier }.count
-            completionAlertDiagnostics = "authorization:\(status) pending:\(pending) \(notice ?? "")"
+            if endAlertRevision == revision {
+                completionAlertDiagnostics = "authorization:\(status) pending:\(pending) \(notice ?? "")"
+            }
         }
         #endif
         return notice
@@ -422,11 +432,13 @@ private enum ActivityDriver {
         for activity in Activity<FocusAttributes>.activities where activity.attributes.sessionID != sessionID {
             var final = activity.attributes.sessionID == finalID ? (finalState ?? activity.content.state) : activity.content.state
             final.finished = true
-            await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolicy: .after(.now.addingTimeInterval(60)))
+            await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolicy: sessionID == nil ? .after(.now.addingTimeInterval(60)) : .immediate)
         }
         guard let sessionID, let state else { return nil }
         let content = ActivityContent(state: state, staleDate: state.paused ? nil : state.timerEnd)
-        if let existing = Activity<FocusAttributes>.activities.first(where: { $0.attributes.sessionID == sessionID && $0.activityState != .ended && $0.activityState != .dismissed }) {
+        let matches = Activity<FocusAttributes>.activities.filter { $0.attributes.sessionID == sessionID && $0.activityState != .ended && $0.activityState != .dismissed }
+        if let existing = matches.first {
+            for duplicate in matches.dropFirst() { await duplicate.end(nil, dismissalPolicy: .immediate) }
             await existing.update(content)
         } else if ActivityAuthorizationInfo().areActivitiesEnabled {
             do { _ = try Activity<FocusAttributes>.request(attributes: .init(sessionID: sessionID), content: content, pushType: nil) }

@@ -35,7 +35,7 @@ struct LiveActivityPreviewGallery: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        LiveStatusLabel(state: sample, stale: key == "expired").font(.caption)
+                        LiveIslandStatusText(state: sample, stale: key == "expired").font(.caption)
                         Spacer()
                         LiveCountdown(state: sample, stale: key == "expired", compact: true).font(.title3.monospacedDigit())
                     }

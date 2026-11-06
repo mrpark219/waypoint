@@ -78,7 +78,7 @@ struct JourneyFocusWidgetContent: View {
         }.foregroundStyle(primary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(available && snapshot.isFocusing(at: date)
-                                ? "\(snapshot.goal), \(snapshot.station), 남은 시간 \(Int(ceil(snapshot.remaining(at: date) / 60)))분"
+                                ? "\(snapshot.sessionStatus == "paused" ? "일시정지, " : "")\(snapshot.goal), \(snapshot.station), 남은 시간 \(Int(ceil(snapshot.remaining(at: date) / 60)))분"
                                 : available ? "오늘 집중 \(Int(snapshot.today(at: date) / 60))분, 집중 시작" : "앱을 열어 위젯 연결")
     }
 }

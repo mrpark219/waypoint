@@ -242,6 +242,7 @@ final class WaypointUITests: XCTestCase {
     }
     @MainActor func testLiveActivityOnSystem() throws {
         let app = XCUIApplication()
+        app.terminate()
         app.launchArguments = ["-ui-testing", "-live-activity-testing"]
         app.launch()
         app.tabBars.buttons["목표"].tap(); app.buttons["createGoal"].tap()
@@ -259,15 +260,26 @@ final class WaypointUITests: XCTestCase {
             capture("실시간 현황 시스템 시작 불가", app: app)
             throw XCTSkip("이 Simulator에서 ActivityKit 시작을 확인하지 못했습니다. 첨부 화면의 안내를 확인하세요.")
         }
+        app.buttons["pauseFocus"].tap()
+        app.buttons["resumeFocus"].tap()
+        XCTAssertEqual(count.label, "Live Activities: 1")
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCTAssertTrue(springboard.wait(for: .runningForeground, timeout: 5))
         XCTAssertTrue(springboard.icons["Waypoint"].firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<3 {
+            if springboard.icons["Waypoint"].firstMatch.isHittable { break }
+            springboard.swipeLeft()
+        }
         // Querying SpringBoard after its home icon becomes hittable waits out the transition.
         let homeReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: springboard.icons["Waypoint"].firstMatch)
         XCTAssertEqual(XCTWaiter.wait(for: [homeReady], timeout: 5), .completed)
         let system = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         system.name = "실제 Dynamic Island Compact"; system.lifetime = .keepAlways; add(system)
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.045)).press(forDuration: 1.3)
+        _ = springboard.staticTexts["첫 번째 역"].waitForExistence(timeout: 3)
+        let expanded = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        expanded.name = "실제 Dynamic Island 길게 누른 화면"; expanded.lifetime = .keepAlways; add(expanded)
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
         XCTAssertTrue(app.buttons["finishFocus"].waitForExistence(timeout: 5))
@@ -339,6 +351,8 @@ final class WaypointUITests: XCTestCase {
         app.buttons["recordMenu"].tap(); app.buttons["기록 삭제"].tap()
         XCTAssertTrue(app.buttons["confirmRecordDeletion"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["confirmRecordDeletion"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["이 태그의 기록이 없습니다"].waitForExistence(timeout: 5))
+        app.buttons["clearRecordTagFilter"].tap()
         XCTAssertTrue(app.staticTexts["기록 없음"].waitForExistence(timeout: 5))
         app.tabBars.buttons["목표"].tap(); app.buttons["createGoal"].tap()
         app.textFields["goalTitle"].tap(); app.textFields["goalTitle"].typeText("일찍 끝낸 목표")
@@ -349,7 +363,7 @@ final class WaypointUITests: XCTestCase {
         app.buttons["goalManagement"].tap(); app.buttons["requestGoalCompletion"].firstMatch.tap()
         XCTAssertTrue(app.buttons["confirmGoalCompletion"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["confirmGoalCompletion"].firstMatch.tap()
-        XCTAssertFalse(app.buttons["prepareFocus"].exists)
+        XCTAssertTrue(app.buttons.matching(identifier: "prepareFocus").allElementsBoundByIndex.filter { $0.isHittable }.isEmpty)
         capture("시간과 독립적인 목표 완료", app: app)
         app.buttons["goalManagement"].tap(); app.buttons["목표 삭제"].tap()
         XCTAssertTrue(app.buttons["confirmGoalDeletion"].firstMatch.waitForExistence(timeout: 5))
@@ -401,9 +415,81 @@ final class WaypointUITests: XCTestCase {
         XCTAssertTrue(app.buttons["startFreeFocus"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["focusResult"].exists)
     }
+    @MainActor func testGoalDurationShowsOnlyTheChosenOption() throws {
+        let app = launchJourney()
+        app.buttons["prepareFocus"].firstMatch.tap()
+        let remaining = app.buttons["useRemainingTime"]
+        XCTAssertTrue(remaining.waitForExistence(timeout: 5))
+        XCTAssertTrue(remaining.isSelected)
+        XCTAssertFalse(app.buttons["focusPreset25"].isSelected)
+        app.buttons["focusPreset50"].tap()
+        XCTAssertTrue(app.buttons["focusPreset50"].isSelected)
+        XCTAssertFalse(remaining.isSelected)
+        remaining.tap()
+        XCTAssertTrue(remaining.isSelected)
+        XCTAssertFalse(app.buttons["focusPreset50"].isSelected)
+        capture("남은 시간과 직접 시간의 단일 선택", app: app)
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
+        let countdown = app.staticTexts["focusCountdown"].label
+        XCTAssertTrue(countdown.contains("24:") || countdown.contains("25:"))
+        app.buttons["finishFocus"].tap(); app.buttons["기록 취소"].tap()
+    }
+
+    @MainActor func testRemainingTimeRecoversFromInvalidCustomDuration() throws {
+        let app = launchJourney()
+        app.buttons["prepareFocus"].firstMatch.tap()
+        let minutes = app.textFields["focusMinutes"]
+        XCTAssertTrue(minutes.waitForExistence(timeout: 5))
+        minutes.tap()
+        minutes.doubleTap()
+        let old = minutes.value as? String ?? ""
+        minutes.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + "0")
+        app.buttons["dismissFocusKeyboard"].tap()
+        XCTAssertEqual(minutes.value as? String, "0")
+        XCTAssertFalse(app.buttons["startFocus"].isEnabled)
+        app.buttons["useRemainingTime"].tap()
+        XCTAssertTrue(app.buttons["startFocus"].isEnabled)
+        XCTAssertFalse(app.staticTexts["1~480분으로 설정해 주세요."].exists)
+        app.buttons["startFocus"].tap()
+        XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
+        capture("잘못된 직접 시간 입력 후 남은 시간으로 시작", app: app)
+        app.buttons["finishFocus"].tap(); app.buttons["기록 취소"].tap()
+    }
+
+    @MainActor func testCompletionFeedbackSettingsPersistIndependently() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(); app.launchArguments = ["-ui-testing"]; app.launch()
+        XCTAssertTrue(app.buttons["focusAlertSettings"].waitForExistence(timeout: 10))
+        app.buttons["focusAlertSettings"].tap()
+        let sound = app.switches["focusEndSound"], haptic = app.switches["focusEndHaptic"]
+        XCTAssertTrue(sound.waitForExistence(timeout: 5))
+        let originalSound = sound.value as? String, originalHaptic = haptic.value as? String
+        if sound.value as? String == "1" { sound.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        if haptic.value as? String == "1" { haptic.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        XCTAssertEqual(sound.value as? String, "0")
+        XCTAssertEqual(haptic.value as? String, "0")
+        XCTAssertFalse(app.buttons["previewFocusEndFeedback"].isEnabled)
+        capture("종료 알림_소리와 진동 개별 설정", app: app)
+        app.buttons["완료"].tap(); app.buttons["focusAlertSettings"].tap()
+        XCTAssertEqual(sound.value as? String, "0")
+        XCTAssertEqual(haptic.value as? String, "0")
+        sound.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["previewFocusEndFeedback"].isEnabled)
+        XCTAssertEqual(haptic.value as? String, "0")
+        app.buttons["previewFocusEndFeedback"].tap()
+        sound.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        haptic.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        app.buttons["previewFocusEndFeedback"].tap()
+        if sound.value as? String != originalSound { sound.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        if haptic.value as? String != originalHaptic { haptic.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        app.buttons["완료"].tap()
+    }
+
     @MainActor func testBackgroundFocusEndNotification() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.terminate()
         app.launchArguments = ["-ui-testing", "-completion-alert-testing"]
         app.launch()
         XCTAssertTrue(app.buttons["startFreeFocus"].waitForExistence(timeout: 10))
@@ -417,8 +503,15 @@ final class WaypointUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
         let diagnostics = app.staticTexts["endAlertDiagnostics"]
         let scheduled = NSPredicate(format: "label CONTAINS 'pending:1'")
-        let ready = XCTNSPredicateExpectation(predicate: scheduled, object: diagnostics)
-        let result = XCTWaiter.wait(for: [ready], timeout: 8)
+        let deadline = Date.now.addingTimeInterval(30)
+        var result: XCTWaiter.Result = .timedOut
+        repeat {
+            if allow.exists { allow.tap() }
+            let appAllow = app.alerts.buttons.matching(NSPredicate(format: "label == 'Allow' OR label == '허용'")).firstMatch
+            if appAllow.exists { appAllow.tap() }
+            let ready = XCTNSPredicateExpectation(predicate: scheduled, object: diagnostics)
+            result = XCTWaiter.wait(for: [ready], timeout: 1)
+        } while result != .completed && Date.now < deadline
         capture("종료 알림 예약 상태", app: app)
         if result != .completed, diagnostics.exists, diagnostics.label == "scheduling" {
             throw XCTSkip("시뮬레이터 알림 서비스가 응답하지 않아 예약·배너 전달 검증 불가")
@@ -431,6 +524,20 @@ final class WaypointUITests: XCTestCase {
         app.activate()
         XCTAssertTrue(app.staticTexts["focusResult"].waitForExistence(timeout: 8))
     }
+    @MainActor func testForegroundOneMinuteFocusAutomaticallyFinishes() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(); app.launchArguments = ["-ui-testing"]; app.launch()
+        XCTAssertTrue(app.buttons["startFreeFocus"].waitForExistence(timeout: 10))
+        app.buttons["chooseFreeDuration"].tap()
+        app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "1분")
+        app.buttons["완료"].tap(); app.buttons["startFreeFocus"].tap()
+        XCTAssertTrue(app.buttons["pauseFocus"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["focusResult"].waitForExistence(timeout: 75))
+        capture("앱을 켜둔 1분 집중 자동 종료", app: app)
+        app.buttons["완료"].tap()
+        XCTAssertTrue(app.buttons["startFreeFocus"].waitForExistence(timeout: 5))
+    }
+
     @MainActor func testWidgetIdleAndCompactStates() throws {
         let app = XCUIApplication()
         for mode in ["idle", "running", "paused"] {

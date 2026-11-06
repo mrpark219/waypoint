@@ -17,6 +17,14 @@ enum GoalReminderState: String, Sendable {
     }
 }
 
+enum GoalScheduleValidation {
+    /// An unchanged reminder may already have fired while the rest of a goal is edited.
+    static func canSave(start: Date?, reminderEnabled: Bool, existingStart: Date?, existingReminderEnabled: Bool, at date: Date = .now) -> Bool {
+        guard reminderEnabled, let start else { return true }
+        return start > date || (existingReminderEnabled && start == existingStart)
+    }
+}
+
 struct GoalReminderPlan: Sendable, Equatable {
     let goalID: UUID
     let title: String

@@ -68,6 +68,15 @@ struct LiveStatusLabel: View {
             .foregroundStyle(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
     }
 }
+struct LiveIslandStatusText: View {
+    let state: FocusAttributes.ContentState
+    var stale = false
+    var body: some View {
+        Text(state.phase(stale: stale).title)
+            .foregroundStyle(WaypointStyle.accentOnDark)
+            .lineLimit(1).minimumScaleFactor(0.85).padding(.leading, 20)
+    }
+}
 struct LiveCountdown: View {
     let state: FocusAttributes.ContentState
     var stale = false

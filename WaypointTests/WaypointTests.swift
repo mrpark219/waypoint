@@ -3,6 +3,7 @@ import SwiftData
 import Foundation
 import CoreGraphics
 import UserNotifications
+import AVFoundation
 @testable import Waypoint
 
 @Suite(.serialized) @MainActor
@@ -791,6 +792,53 @@ struct WaypointTests {
         #expect(!snapshot.isFocusing(at: base.addingTimeInterval(60)))
         snapshot.sessionStatus = "paused"
         #expect(snapshot.isFocusing(at: base.addingTimeInterval(100)))
+    }
+
+    @Test func unchangedPastReminderDoesNotBlockGoalEditing() {
+        let past = base.addingTimeInterval(-60)
+        #expect(GoalScheduleValidation.canSave(start: past, reminderEnabled: true, existingStart: past, existingReminderEnabled: true, at: base))
+        #expect(!GoalScheduleValidation.canSave(start: past, reminderEnabled: true, existingStart: nil, existingReminderEnabled: false, at: base))
+        #expect(!GoalScheduleValidation.canSave(start: past.addingTimeInterval(-60), reminderEnabled: true, existingStart: past, existingReminderEnabled: true, at: base))
+        #expect(!GoalScheduleValidation.canSave(start: past, reminderEnabled: true, existingStart: past, existingReminderEnabled: false, at: base))
+        #expect(GoalScheduleValidation.canSave(start: base.addingTimeInterval(60), reminderEnabled: true, existingStart: past, existingReminderEnabled: true, at: base))
+        #expect(GoalScheduleValidation.canSave(start: past, reminderEnabled: false, existingStart: nil, existingReminderEnabled: false, at: base))
+    }
+
+    @Test func completionSoundAndHapticPreferencesAreIndependentAndPersistent() throws {
+        let name = "waypoint-feedback-test-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(FocusAlertPreferences.load(defaults: defaults) == .init(sound: true, haptic: true, backgroundSound: true))
+        var sounds = 0, haptics = 0
+        let feedback = FocusCompletionFeedback(defaults: defaults, playHaptic: { haptics += 1 }, playSound: { sounds += 1 })
+        defaults.set(false, forKey: FocusAlertPreferences.soundKey)
+        let first = UUID(); feedback.notify(sessionID: first); feedback.notify(sessionID: first)
+        #expect(sounds == 0 && haptics == 1)
+        defaults.set(true, forKey: FocusAlertPreferences.soundKey)
+        defaults.set(false, forKey: FocusAlertPreferences.hapticKey)
+        feedback.notify(sessionID: UUID())
+        #expect(sounds == 1 && haptics == 1)
+        defaults.set(false, forKey: FocusAlertPreferences.soundKey)
+        feedback.notify(sessionID: UUID()); feedback.preview()
+        #expect(sounds == 1 && haptics == 1)
+        let reopened = try #require(UserDefaults(suiteName: name))
+        #expect(FocusAlertPreferences.load(defaults: reopened) == .init(sound: false, haptic: false, backgroundSound: true))
+    }
+    @Test func backgroundNotificationCanBeSilentWithoutRemovingItsRoute() {
+        let plan = FocusEndAlertPlan(sessionID: UUID(), goal: "집중", end: base.addingTimeInterval(60))
+        let silent = plan.request(at: base, soundEnabled: false)
+        #expect(silent.content.sound == nil)
+        #expect(silent.content.userInfo["soundEnabled"] as? Bool == false)
+        #expect(silent.content.userInfo["url"] as? String == plan.url.absoluteString)
+        #expect(plan.request(at: base).content.sound != nil)
+    }
+
+    @Test func arrivalSoundIsDecodableAndFitsNotificationLimits() throws {
+        let url = try #require(Bundle.main.url(forResource: "focus-end", withExtension: "wav"))
+        let file = try AVAudioFile(forReading: url)
+        let duration = Double(file.length) / file.processingFormat.sampleRate
+        #expect(duration > 0 && duration < 30)
+        #expect(file.processingFormat.channelCount == 1)
     }
 
 }

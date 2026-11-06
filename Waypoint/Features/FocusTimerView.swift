@@ -5,6 +5,7 @@ struct FocusTimerView: View {
     @Environment(FocusCoordinator.self) private var coordinator
     @Environment(\.dismiss) private var dismiss
     @State private var ending = false
+    @State private var alertSettings = false
     @State private var preparingStation: Station?
     @State private var revisiting = false
     @State private var repeatingFree = false
@@ -140,15 +141,15 @@ struct FocusTimerView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Toggle("화면 켜두기", isOn: $keepScreenAwake)
-                        if let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
-                            Link("알림 설정", destination: settings)
-                        }
+                        Button("종료 알림") { alertSettings = true }
+                            .accessibilityIdentifier("focusAlertSettings")
                     } label: {
                         Image(systemName: keepScreenAwake ? "sun.max.fill" : "moon")
                     }.accessibilityLabel("집중 화면 설정")
                 }
             }
         }
+        .sheet(isPresented: $alertSettings) { FocusAlertSettingsView() }
         .sheet(item: $preparingStation) { station in
             if let goal = station.goal {
                 FocusPreparationView(goal: goal, stationOverride: station, revisiting: revisiting, onStarted: {})
@@ -168,7 +169,7 @@ struct FocusTimerView: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { repeatingFree = false } } }
             }
         }
-        .alert("변경 실패", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
+        .alert("변경 실패", isPresented: Binding(get: { coordinator.errorMessage != nil && preparingStation == nil && !alertSettings }, set: { if !$0 { coordinator.errorMessage = nil } })) {
             Button("확인") { coordinator.errorMessage = nil }
         } message: { Text(coordinator.errorMessage ?? "") }
         .onAppear(perform: updateScreenAwake)

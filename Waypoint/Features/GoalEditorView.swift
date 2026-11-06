@@ -34,7 +34,11 @@ struct GoalEditorView: View {
     private var valid: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !drafts.isEmpty &&
         drafts.allSatisfy { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (1...480).contains($0.minutes) } &&
-        (!hasPlannedStart || !wantsReminder || roundedStart > .now)
+        scheduleIsValid
+    }
+    private var scheduleIsValid: Bool {
+        GoalScheduleValidation.canSave(start: hasPlannedStart ? roundedStart : nil, reminderEnabled: wantsReminder,
+                                       existingStart: goal?.plannedStartAt, existingReminderEnabled: goal?.startReminderEnabled ?? false)
     }
     private var roundedStart: Date {
         Calendar.current.date(from: Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: plannedStart)) ?? plannedStart
@@ -93,7 +97,7 @@ struct GoalEditorView: View {
                         DatePicker("목표 시작", selection: $plannedStart, displayedComponents: [.date, .hourAndMinute])
                             .accessibilityIdentifier("plannedStartDate")
                         Toggle("시작 알림 받기", isOn: $wantsReminder).accessibilityIdentifier("startReminder")
-                        if wantsReminder && roundedStart <= .now {
+                        if wantsReminder && !scheduleIsValid {
                             KoreanText("알림 시각은 지금 이후로 설정해 주세요.", style: .caption1, color: .systemRed)
                         }
                         if wantsReminder, let url = URL(string: UIApplication.openNotificationSettingsURLString) {
@@ -187,6 +191,9 @@ struct GoalEditorView: View {
         }) {
             savedSuccessfully = true
             coordinator.publish()
+            guard hasPlannedStart && wantsReminder else {
+                saving = false; dismiss(); return
+            }
             Task { @MainActor in
                 let notice = await coordinator.synchronizeReminders(requestPermission: hasPlannedStart && wantsReminder)
                 saving = false

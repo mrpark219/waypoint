@@ -2,16 +2,27 @@ import SwiftUI
 import SwiftData
 import UserNotifications
 
+private enum AppTestEnvironment {
+    static var isUnitTestHost: Bool {
+        #if DEBUG
+        guard !ProcessInfo.processInfo.arguments.contains("-ui-testing") else { return false }
+        return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || NSClassFromString("XCTestCase") != nil
+        #else
+        return false
+        #endif
+    }
+}
+
 @main
 struct WaypointApp: App {
     private let container: ModelContainer?
     private let startupError: String?
     init() {
-        UNUserNotificationCenter.current().delegate = GoalNotificationDelegate.shared
+        if !AppTestEnvironment.isUnitTestHost { UNUserNotificationCenter.current().delegate = GoalNotificationDelegate.shared }
         do {
             // Retain the template Item model to open existing stores without deleting user data.
             let schema = Schema([Item.self, Goal.self, Station.self, FocusSession.self])
-            let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: ProcessInfo.processInfo.arguments.contains("-ui-testing") && !ProcessInfo.processInfo.arguments.contains("-persistent-link-testing"), cloudKitDatabase: .none)
+            let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: AppTestEnvironment.isUnitTestHost || (ProcessInfo.processInfo.arguments.contains("-ui-testing") && !ProcessInfo.processInfo.arguments.contains("-persistent-link-testing")), cloudKitDatabase: .none)
             container = try ModelContainer(for: schema, configurations: config)
             startupError = nil
         } catch {
@@ -63,7 +74,7 @@ struct AppRootView: View {
     init(context: ModelContext, reduceMotionOverride: Bool = false) {
         self.reduceMotionOverride = reduceMotionOverride
         let args = ProcessInfo.processInfo.arguments
-        _coordinator = State(initialValue: FocusCoordinator(context: context, externalIntegration: !args.contains("-ui-testing") || args.contains("-live-activity-testing") || args.contains("-completion-alert-testing")))
+        _coordinator = State(initialValue: FocusCoordinator(context: context, externalIntegration: (!args.contains("-ui-testing") && !AppTestEnvironment.isUnitTestHost) || args.contains("-live-activity-testing") || args.contains("-completion-alert-testing")))
         _showingLaunch = State(initialValue: !args.contains("-ui-testing") || args.contains("-splash-animation-testing"))
     }
     var body: some View {
