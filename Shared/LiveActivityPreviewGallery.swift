@@ -11,7 +11,8 @@ struct LiveActivityPreviewGallery: View {
         return args[i + 1]
     }
     private var sample: FocusAttributes.ContentState {
-        .init(goal: "나만의 집중 관리 앱을 완성하는 여정", segment: "도심 중앙역 → 바닷가의 작은 등대역", station: "바닷가의 작은 등대역",
+        .init(goal: "나만의 집중 관리 앱을 완성하는 여정", segment: "도심 중앙역 → 바닷가의 작은 등대역",
+              station: key == "long" ? "바닷가의 작은 등대를 지나 마지막 화면 설계를 마무리하는 역" : "바닷가의 작은 등대역",
               remainingSeconds: key == "long" ? 28800 : 750,
               timerStart: .now.addingTimeInterval(key == "long" ? 0 : -750), timerEnd: .now.addingTimeInterval(key == "long" ? 28800 : 750),
               paused: key == "paused", finished: ["completed", "stopped", "cancelled"].contains(key), progress: 0.125,
@@ -40,13 +41,13 @@ struct LiveActivityPreviewGallery: View {
                 LiveJourneyView(state: sample, stale: key == "expired")
                     .background(WaypointStyle.liveBackground, in: RoundedRectangle(cornerRadius: 24))
                 Text("StandBy 전체 화면 구성").font(.caption).foregroundStyle(.secondary)
-                Color.clear.aspectRatio(740.0 / 260, contentMode: .fit)
+                Color.clear.aspectRatio(370.0 / 192, contentMode: .fit)
                     .overlay {
                         GeometryReader { geometry in
                             LiveJourneyView(state: sample, stale: key == "expired", previewFullscreen: true)
-                                .frame(width: 740, height: 260)
+                                .frame(width: 370, height: 192)
                                 .background(WaypointStyle.standbyBackground, in: RoundedRectangle(cornerRadius: 24))
-                                .scaleEffect(geometry.size.width / 740)
+                                .scaleEffect(geometry.size.width / 370)
                                 .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
                         }
                     }

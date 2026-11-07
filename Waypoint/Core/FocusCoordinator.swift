@@ -330,7 +330,7 @@ import UserNotifications
         let sessions = try context.fetch(FetchDescriptor<FocusSession>())
         let today = sessions.reduce(0) { $0 + $1.focusedSeconds(on: date, at: date) }
         if let session = active, session.station == nil {
-            return .init(goal: "자유 집중", station: "\(Int(session.plannedSeconds / 60))분", segment: session.state == .paused ? "일시정지" : "집중 중",
+            return .init(goal: "자유 집중", station: "자유 집중", segment: session.state == .paused ? "일시정지" : "집중 중",
                          progress: session.elapsed(at: date) / session.plannedSeconds, focusedSeconds: session.elapsed(at: date), todaySeconds: today, generatedAt: date)
         }
         guard let goal = active?.station?.goal ?? goals.first(where: { !$0.isComplete }) ?? goals.first else {

@@ -43,6 +43,8 @@ struct JourneyFocusWidgetContent: View {
         GeometryReader { proxy in
             let active = available && snapshot.isFocusing(at: date)
             let wide = proxy.size.width > 220
+            let distinctStation = snapshot.station != snapshot.goal && !snapshot.station.isEmpty
+            let showStationFirst = darkSurface && distinctStation
             VStack(alignment: .leading, spacing: 6) {
                 if active {
                     HStack(spacing: 5) {
@@ -53,7 +55,11 @@ struct JourneyFocusWidgetContent: View {
                                 ExpressTrainIcon(width: 17)
                             }
                         }.foregroundStyle(accent)
-                        Text(snapshot.goal).lineLimit(wide ? 2 : 1).truncationMode(.tail)
+                        Text(showStationFirst ? snapshot.station : snapshot.goal)
+                            .lineLimit(wide || showStationFirst ? 2 : 1)
+                            .minimumScaleFactor(showStationFirst ? 0.8 : 1)
+                            .fixedSize(horizontal: false, vertical: showStationFirst)
+                            .truncationMode(.tail)
                     }.font(.system(size: 13, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
                     Group {
                         if snapshot.sessionStatus == "running", let start = snapshot.sessionStart, let end = snapshot.sessionEnd {
@@ -67,8 +73,9 @@ struct JourneyFocusWidgetContent: View {
                     } else {
                         JourneyTrainTrack(progress: snapshot.trainProgress(at: date), darkSurface: darkSurface)
                     }
-                    if snapshot.station != snapshot.goal && proxy.size.height >= 120 && (!wide || proxy.size.height >= 145) {
-                        Text(snapshot.station).font(.system(size: 11)).foregroundStyle(secondary).lineLimit(1)
+                    if distinctStation && proxy.size.height >= 120 && (!wide || proxy.size.height >= 145) {
+                        Text(showStationFirst ? snapshot.goal : snapshot.station)
+                            .font(.system(size: 11)).foregroundStyle(secondary).lineLimit(1)
                     }
                 } else if currentSessionOnly && available {
                     Text("현재 집중").font(.system(size: 12, weight: .medium)).foregroundStyle(secondary)

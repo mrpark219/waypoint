@@ -159,14 +159,14 @@ struct LiveJourneyView: View {
         let large = fullscreen || previewFullscreen
         let dark = large || colorScheme == .dark
         let secondary = dark ? Color.white.opacity(0.6) : Color.secondary
-        VStack(alignment: .leading, spacing: large ? 24 : 14) {
+        VStack(alignment: .leading, spacing: large ? 10 : 14) {
             HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(state.phase(stale: stale).title).font(.system(size: 12, weight: .medium)).foregroundStyle(secondary)
                     Text(state.goal).font(.system(size: large ? 24 : 16, weight: .semibold))
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    if state.goal != state.station {
-                        Text(state.station).font(.system(size: large ? 16 : 11)).foregroundStyle(secondary).lineLimit(1)
+                    if !large && state.goal != state.station {
+                        Text(state.station).font(.system(size: 11)).foregroundStyle(secondary).lineLimit(1)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 LiveCountdown(state: state, stale: stale, compact: !large, minutePrecision: large)
@@ -175,8 +175,20 @@ struct LiveJourneyView: View {
                     .multilineTextAlignment(.trailing)
                     .frame(width: large ? 166 : 100, alignment: .trailing)
             }
+            if large && state.goal != state.station {
+                Text(state.station)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             LiveActivityProgress(state: state, stale: stale, darkSurface: dark)
-        }.foregroundStyle(dark ? Color.white : Color.primary).padding(large ? 28 : 18)
+        }
+        .foregroundStyle(dark ? Color.white : Color.primary)
+        .padding(.horizontal, large ? 24 : 18)
+        .padding(.vertical, large ? 16 : 18)
     }
 }
 

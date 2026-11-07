@@ -553,7 +553,7 @@ struct WaypointTests {
         #expect(state.goal == "자유 집중" && state.station == "자유 집중")
         #expect(state.sessionProgress == 0.25 && state.progress == 0.25)
         let snapshot = try coordinator.snapshot(at: base.addingTimeInterval(30))
-        #expect(snapshot.goal == "자유 집중")
+        #expect(snapshot.goal == "자유 집중" && snapshot.station == state.station)
         #expect(snapshot.focusedSeconds == 30 && snapshot.todaySeconds == 30)
         #expect(snapshot.progress == 0.25)
     }
