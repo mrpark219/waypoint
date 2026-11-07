@@ -12,7 +12,7 @@ struct WidgetLayoutReview: View {
         value.generatedAt = .now
         if mode != "idle" {
             value.goal = "앱을 완성하고 꾸준히 개선하는 나만의 장기 목표"
-            value.station = "자료 정리와 화면 설계를 마치는 첫 번째 단계"
+            value.station = mode == "paused" ? "자료 정리와 화면 설계를 마치는 첫 번째 단계" : "외부 연동 스터디 복습"
             value.todaySeconds = 720
             value.sessionStatus = mode == "paused" ? "paused" : "running"
             value.sessionStart = .now.addingTimeInterval(-720)
@@ -32,15 +32,20 @@ struct WidgetLayoutReview: View {
                     tile(width: 158) { TodayFocusWidgetContent(seconds: snapshot.todaySeconds) }
                 }
                 tile(width: 330) { JourneyFocusWidgetContent(snapshot: snapshot, available: true) }
-                tile(width: 158, dark: true) {
-                    JourneyFocusWidgetContent(snapshot: snapshot, available: true, darkSurface: true, currentSessionOnly: true)
+                HStack(spacing: 14) {
+                    tile(width: 130, height: 130, dark: true) {
+                        JourneyFocusWidgetContent(snapshot: snapshot, available: true, darkSurface: true, currentSessionOnly: true)
+                    }
+                    tile(width: 130, height: 130, dark: true) {
+                        StandbyFocusWidgetContent(snapshot: snapshot, date: .now, available: true)
+                    }
                 }
             }.padding(20)
         }.background(Color(.systemGroupedBackground))
             .accessibilityIdentifier("widgetLayoutReview")
     }
-    private func tile<Content: View>(width: CGFloat, dark: Bool = false, @ViewBuilder content: () -> Content) -> some View {
-        content().padding(16).frame(width: width, height: 158)
+    private func tile<Content: View>(width: CGFloat, height: CGFloat = 158, dark: Bool = false, @ViewBuilder content: () -> Content) -> some View {
+        content().padding(16).frame(width: width, height: height)
             .background(dark ? WaypointStyle.standbyBackground : Color(.systemBackground), in: RoundedRectangle(cornerRadius: 24))
     }
 }
