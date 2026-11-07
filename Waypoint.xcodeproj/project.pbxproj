@@ -6,84 +6,9 @@
 	objectVersion = 110;
 	objects = {
 
-        A20000000000000000000001 = {isa = PBXGroup; path = Configuration; sourceTree = "<group>"; children = (A20000000000000000000002, A20000000000000000000003, A20000000000000000000004,); };
-        A20000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppGroups.xcconfig; sourceTree = "<group>"; };
-        A20000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AppGroups.entitlements; sourceTree = "<group>"; };
-        A20000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = AppInfo.plist; sourceTree = "<group>"; };
-
-
-        A10000000000000000000001 = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
-        A10000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = WaypointWidgets; sourceTree = "<group>"; exceptions = (A10000000000000000000005,); };
-        A10000000000000000000005 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist,); target = A10000000000000000000003; };
-        A10000000000000000000004 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WaypointWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-        A10000000000000000000006 = {isa = PBXBuildFile; fileRef = A10000000000000000000004; settings = {ATTRIBUTES = (RemoveHeadersOnCopy,); }; };
-        A10000000000000000000007 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (A10000000000000000000006,); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
-        A10000000000000000000008 = {isa = PBXContainerItemProxy; containerPortal = D6C9E86A3091A21C00ED7D4C; proxyType = 1; remoteGlobalIDString = A10000000000000000000003; remoteInfo = WaypointWidgets; };
-        A10000000000000000000009 = {isa = PBXTargetDependency; target = A10000000000000000000003; targetProxy = A10000000000000000000008; };
-        A1000000000000000000000A = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-        A1000000000000000000000B = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-        A1000000000000000000000C = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-        A10000000000000000000003 = {
-            isa = PBXNativeTarget; buildConfigurationList = A1000000000000000000000D;
-            buildPhases = (A1000000000000000000000A, A1000000000000000000000B, A1000000000000000000000C,);
-            buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A10000000000000000000001, A10000000000000000000002,);
-            name = WaypointWidgets; productName = WaypointWidgets; productReference = A10000000000000000000004;
-            productType = "com.apple.product-type.app-extension";
-        };
-        A1000000000000000000000D = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000E, A1000000000000000000000F,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-        A1000000000000000000000E = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
-            APPLICATION_EXTENSION_API_ONLY = YES;
-            CODE_SIGN_STYLE = Automatic;
-            DEVELOPMENT_TEAM = 22D2N249VA;
-            CURRENT_PROJECT_VERSION = 1;
-            MARKETING_VERSION = 1.0;
-            GENERATE_INFOPLIST_FILE = YES;
-            INFOPLIST_FILE = WaypointWidgets/Info.plist;
-            INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
-            INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
-				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
-				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
-            IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-            LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-            PRODUCT_BUNDLE_IDENTIFIER = com.waypoint.Waypoint.widgets;
-            PRODUCT_NAME = "$(TARGET_NAME)";
-            SDKROOT = iphoneos;
-            SKIP_INSTALL = YES;
-            SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-            SUPPORTS_MACCATALYST = NO;
-            SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-            SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
-            SWIFT_VERSION = 6.0;
-            SWIFT_EMIT_LOC_STRINGS = YES;
-            TARGETED_DEVICE_FAMILY = 1;
-        }; };
-        A1000000000000000000000F = {isa = XCBuildConfiguration; name = Release; buildSettings = {
-            APPLICATION_EXTENSION_API_ONLY = YES;
-            CODE_SIGN_STYLE = Automatic;
-            DEVELOPMENT_TEAM = 22D2N249VA;
-            CURRENT_PROJECT_VERSION = 1;
-            MARKETING_VERSION = 1.0;
-            GENERATE_INFOPLIST_FILE = YES;
-            INFOPLIST_FILE = WaypointWidgets/Info.plist;
-            INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
-            INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
-				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
-				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
-            IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-            LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-            PRODUCT_BUNDLE_IDENTIFIER = com.waypoint.Waypoint.widgets;
-            PRODUCT_NAME = "$(TARGET_NAME)";
-            SDKROOT = iphoneos;
-            SKIP_INSTALL = YES;
-            SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-            SUPPORTS_MACCATALYST = NO;
-            SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-            SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
-            SWIFT_VERSION = 6.0;
-            SWIFT_EMIT_LOC_STRINGS = YES;
-            TARGETED_DEVICE_FAMILY = 1;
-        }; };
-
+/* Begin PBXBuildFile section */
+		A10000000000000000000006 /* WaypointWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* WaypointWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
 		D6C9E8823091A21E00ED7D4C /* PBXContainerItemProxy */ = {
@@ -102,13 +27,52 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000007 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			dstPath = "";
+			dstSubfolder = PlugIns;
+			files = (
+				A10000000000000000000006 /* WaypointWidgets.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		A10000000000000000000004 /* WaypointWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WaypointWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000002 /* AppGroups.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppGroups.xcconfig; sourceTree = "<group>"; };
+		A20000000000000000000003 /* AppGroups.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AppGroups.entitlements; sourceTree = "<group>"; };
+		A20000000000000000000004 /* AppInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = AppInfo.plist; sourceTree = "<group>"; };
 		D6C9E8723091A21C00ED7D4C /* Waypoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Waypoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D6C9E8813091A21E00ED7D4C /* WaypointTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WaypointTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D6C9E88B3091A21E00ED7D4C /* WaypointUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WaypointUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A10000000000000000000005 /* Exceptions for "WaypointWidgets" folder in "WaypointWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A10000000000000000000003 /* WaypointWidgets */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		A10000000000000000000001 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000002 /* WaypointWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000005 /* Exceptions for "WaypointWidgets" folder in "WaypointWidgets" target */,
+			);
+			path = WaypointWidgets;
+			sourceTree = "<group>";
+		};
 		D6C9E8743091A21C00ED7D4C /* Waypoint */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Waypoint;
@@ -127,6 +91,11 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A1000000000000000000000B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 		D6C9E86F3091A21C00ED7D4C /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
@@ -145,12 +114,22 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		A20000000000000000000001 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000002 /* AppGroups.xcconfig */,
+				A20000000000000000000003 /* AppGroups.entitlements */,
+				A20000000000000000000004 /* AppInfo.plist */,
+			);
+			path = Configuration;
+			sourceTree = "<group>";
+		};
 		D6C9E8693091A21C00ED7D4C = {
 			isa = PBXGroup;
 			children = (
-				A20000000000000000000001,
-				A10000000000000000000001,
-				A10000000000000000000002,
+				A20000000000000000000001 /* Configuration */,
+				A10000000000000000000001 /* Shared */,
+				A10000000000000000000002 /* WaypointWidgets */,
 				D6C9E8743091A21C00ED7D4C /* Waypoint */,
 				D6C9E8843091A21E00ED7D4C /* WaypointTests */,
 				D6C9E88E3091A21E00ED7D4C /* WaypointUITests */,
@@ -162,7 +141,7 @@
 			isa = PBXGroup;
 			children = (
 				D6C9E8723091A21C00ED7D4C /* Waypoint.app */,
-				A10000000000000000000004,
+				A10000000000000000000004 /* WaypointWidgets.appex */,
 				D6C9E8813091A21E00ED7D4C /* WaypointTests.xctest */,
 				D6C9E88B3091A21E00ED7D4C /* WaypointUITests.xctest */,
 			);
@@ -172,6 +151,25 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		A10000000000000000000003 /* WaypointWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000000D /* Build configuration list for PBXNativeTarget "WaypointWidgets" */;
+			buildPhases = (
+				A1000000000000000000000A /* Sources */,
+				A1000000000000000000000B /* Frameworks */,
+				A1000000000000000000000C /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000001 /* Shared */,
+				A10000000000000000000002 /* WaypointWidgets */,
+			);
+			name = WaypointWidgets;
+			productName = WaypointWidgets;
+			productReference = A10000000000000000000004 /* WaypointWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		D6C9E8713091A21C00ED7D4C /* Waypoint */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = D6C9E8933091A21E00ED7D4C /* Build configuration list for PBXNativeTarget "Waypoint" */;
@@ -179,13 +177,13 @@
 				D6C9E86E3091A21C00ED7D4C /* Sources */,
 				D6C9E86F3091A21C00ED7D4C /* Frameworks */,
 				D6C9E8703091A21C00ED7D4C /* Resources */,
-				A10000000000000000000007,
+				A10000000000000000000007 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			fileSystemSynchronizedGroups = (
+				A10000000000000000000001 /* Shared */,
 				D6C9E8743091A21C00ED7D4C /* Waypoint */,
-				A10000000000000000000001,
 			);
 			name = Waypoint;
 			productName = Waypoint;
@@ -274,12 +272,17 @@
 				D6C9E8713091A21C00ED7D4C /* Waypoint */,
 				D6C9E8803091A21E00ED7D4C /* WaypointTests */,
 				D6C9E88A3091A21E00ED7D4C /* WaypointUITests */,
-				A10000000000000000000003,
+				A10000000000000000000003 /* WaypointWidgets */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		A1000000000000000000000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 		D6C9E8703091A21C00ED7D4C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
@@ -298,6 +301,11 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		A1000000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 		D6C9E86E3091A21C00ED7D4C /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
@@ -329,6 +337,78 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		A1000000000000000000000E /* Debug configuration for PBXNativeTarget "WaypointWidgets" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = WaypointWidgets/WaypointWidgets.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 22D2N249VA;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WaypointWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
+				INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mrpark219.waypoint.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
+			};
+			name = Debug;
+		};
+		A1000000000000000000000F /* Release configuration for PBXNativeTarget "WaypointWidgets" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = WaypointWidgets/WaypointWidgets.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 22D2N249VA;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WaypointWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
+				INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mrpark219.waypoint.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
+			};
+			name = Release;
+		};
 		D6C9E8913091A21E00ED7D4C /* Debug configuration for PBXProject "Waypoint" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -388,6 +468,7 @@
 				ONLY_ACTIVE_ARCH = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				WAYPOINT_APP_GROUP_ID = group.com.mrpark219.waypoint;
 			};
 			name = Debug;
 		};
@@ -442,6 +523,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				WAYPOINT_APP_GROUP_ID = group.com.mrpark219.waypoint;
 			};
 			name = Release;
 		};
@@ -449,13 +531,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-                INFOPLIST_FILE = Configuration/AppInfo.plist;
-                INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-                INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
-                INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
-				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
-				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Waypoint/Waypoint.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 22D2N249VA;
@@ -464,21 +542,31 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Configuration/AppInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleDefault;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.waypoint.Waypoint;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mrpark219.waypoint;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;
@@ -493,6 +581,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
+				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
 			};
 			name = Debug;
 		};
@@ -500,13 +589,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-                INFOPLIST_FILE = Configuration/AppInfo.plist;
-                INFOPLIST_KEY_NSSupportsLiveActivities = YES;
-                INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
-                INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
-				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
-				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Waypoint/Waypoint.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Configuration/AppGroups.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 22D2N249VA;
@@ -515,21 +600,31 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Configuration/AppInfo.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Waypoint;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
+				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleDefault;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_WaypointAppGroupIdentifier = "$(WAYPOINT_APP_GROUP_ID)";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.waypoint.Waypoint;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mrpark219.waypoint;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;
@@ -544,6 +639,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
+				"WAYPOINT_APP_GROUP_ID[sdk=iphonesimulator*]" = group.com.mrpark219.waypoint;
 			};
 			name = Release;
 		};
@@ -656,6 +752,14 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A1000000000000000000000D /* Build configuration list for PBXNativeTarget "WaypointWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000000E /* Debug configuration for PBXNativeTarget "WaypointWidgets" */,
+				A1000000000000000000000F /* Release configuration for PBXNativeTarget "WaypointWidgets" */,
+			);
+			defaultConfigurationName = Release;
+		};
 		D6C9E86D3091A21C00ED7D4C /* Build configuration list for PBXProject "Waypoint" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
