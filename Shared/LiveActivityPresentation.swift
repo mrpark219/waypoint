@@ -118,12 +118,13 @@ struct LiveActivityProgress: View {
     let state: FocusAttributes.ContentState
     var stale = false
     var darkSurface = true
+    var movesTrain = true
 
     var body: some View {
         let phase = state.phase(stale: stale)
         LiveTrainProgress(timerRange: phase == .running ? state.timerRange : nil,
                           progress: phase == .expired || phase == .completed ? 1 : state.savedSessionProgress,
-                          darkSurface: darkSurface)
+                          darkSurface: darkSurface, movesTrain: movesTrain)
     }
 }
 
@@ -184,7 +185,7 @@ struct LiveJourneyView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            LiveActivityProgress(state: state, stale: stale, darkSurface: dark)
+            LiveActivityProgress(state: state, stale: stale, darkSurface: dark, movesTrain: false)
         }
         .foregroundStyle(dark ? Color.white : Color.primary)
         .padding(.horizontal, large ? 24 : 18)
