@@ -35,6 +35,7 @@ struct JourneyFocusWidgetContent: View {
     let available: Bool
     var date: Date = .now
     var darkSurface = false
+    var currentSessionOnly = false
     private var primary: Color { darkSurface ? .white : .primary }
     private var secondary: Color { darkSurface ? .white.opacity(0.6) : .secondary }
     private var accent: Color { darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent }
@@ -45,20 +46,37 @@ struct JourneyFocusWidgetContent: View {
             VStack(alignment: .leading, spacing: 6) {
                 if active {
                     HStack(spacing: 5) {
-                        Image(systemName: snapshot.sessionStatus == "paused" ? "pause.fill" : "tram.fill").foregroundStyle(accent)
+                        Group {
+                            if snapshot.sessionStatus == "paused" {
+                                Image(systemName: "pause.fill")
+                            } else if !currentSessionOnly {
+                                ExpressTrainIcon(width: 17)
+                            }
+                        }.foregroundStyle(accent)
                         Text(snapshot.goal).lineLimit(wide ? 2 : 1).truncationMode(.tail)
                     }.font(.system(size: 13, weight: .semibold)).frame(maxWidth: .infinity, alignment: .leading)
                     Group {
                         if snapshot.sessionStatus == "running", let start = snapshot.sessionStart, let end = snapshot.sessionEnd {
                             FocusMinuteCountdown(start: start, end: end)
-                        } else { Text("\(Int(ceil(snapshot.remaining(at: date) / 60)))분") }
+                        } else { Text(FocusFormat.minutes(snapshot.remaining(at: date))) }
                     }.font(.system(size: min(34, proxy.size.height * 0.28), weight: .light, design: .rounded))
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
                     Spacer(minLength: 0)
-                    JourneyTrainTrack(progress: snapshot.trainProgress(at: date), darkSurface: darkSurface)
+                    if currentSessionOnly {
+                        LiveTrainProgress(timerRange: timerRange, progress: snapshot.trainProgress(at: date), darkSurface: darkSurface)
+                    } else {
+                        JourneyTrainTrack(progress: snapshot.trainProgress(at: date), darkSurface: darkSurface)
+                    }
                     if snapshot.station != snapshot.goal && proxy.size.height >= 120 && (!wide || proxy.size.height >= 145) {
                         Text(snapshot.station).font(.system(size: 11)).foregroundStyle(secondary).lineLimit(1)
                     }
+                } else if currentSessionOnly && available {
+                    Text("현재 집중").font(.system(size: 12, weight: .medium)).foregroundStyle(secondary)
+                    Spacer(minLength: 0)
+                    Text("진행 중인 집중 없음").font(.system(size: 15, weight: .semibold)).lineLimit(2)
+                    Spacer(minLength: 0)
+                    Label("집중 시작", systemImage: "play.fill")
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(accent)
                 } else {
                     Text(available ? "오늘 집중" : "위젯 연결").font(.system(size: 12, weight: .medium)).foregroundStyle(secondary).lineLimit(1)
                     Spacer(minLength: 0)
@@ -78,8 +96,14 @@ struct JourneyFocusWidgetContent: View {
         }.foregroundStyle(primary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(available && snapshot.isFocusing(at: date)
-                                ? "\(snapshot.sessionStatus == "paused" ? "일시정지, " : "")\(snapshot.goal), \(snapshot.station), 남은 시간 \(Int(ceil(snapshot.remaining(at: date) / 60)))분"
-                                : available ? "오늘 집중 \(Int(snapshot.today(at: date) / 60))분, 집중 시작" : "앱을 열어 위젯 연결")
+                                ? "\(snapshot.sessionStatus == "paused" ? "일시정지, " : "")\(snapshot.goal), \(snapshot.station), 남은 시간 \(FocusFormat.minutes(snapshot.remaining(at: date)))"
+                                : available ? (currentSessionOnly ? "진행 중인 집중 없음, 집중 시작" : "오늘 집중 \(Int(snapshot.today(at: date) / 60))분, 집중 시작") : "앱을 열어 위젯 연결")
+    }
+
+    private var timerRange: ClosedRange<Date>? {
+        guard snapshot.sessionStatus == "running", let start = snapshot.sessionStart,
+              let end = snapshot.sessionEnd, start < end else { return nil }
+        return start...end
     }
 }
 

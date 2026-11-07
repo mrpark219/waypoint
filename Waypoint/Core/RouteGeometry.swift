@@ -129,7 +129,7 @@ struct JourneyRouteView: View {
                                 .frame(width: 14, height: 14).overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
                                 .position(end)
                             if i == index {
-                                Image(systemName: "tram.fill").font(.system(size: 15, weight: .semibold))
+                                ExpressTrainIcon(width: 23)
                                     .foregroundStyle(Color(.systemBackground))
                                     .frame(width: 32, height: 32).background(Color.accentColor, in: Circle())
                                     .position(curve.point(at: progress))

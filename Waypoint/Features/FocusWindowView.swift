@@ -43,8 +43,7 @@ struct FocusWindowView: View {
                             path.move(to: CGPoint(x: start, y: y)); path.addLine(to: CGPoint(x: x, y: y))
                         }
                     }.stroke(Color.accentColor, lineWidth: 2)
-                    Image(systemName: "tram.fill")
-                        .font(.system(size: 17, weight: .semibold))
+                    ExpressTrainIcon(width: 26)
                         .foregroundStyle(Color(.systemBackground))
                         .frame(width: 36, height: 36)
                         .background(Color.accentColor, in: Circle())

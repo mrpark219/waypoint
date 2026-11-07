@@ -16,9 +16,9 @@ enum FocusLivePhase: String {
         case .cancelled: "집중 취소"
         }
     }
-    var symbol: String {
+    var symbol: String? {
         switch self {
-        case .running: "tram.fill"
+        case .running: nil
         case .paused: "pause.fill"
         case .expired: "clock.badge.checkmark"
         case .completed: "checkmark.circle.fill"
@@ -26,7 +26,6 @@ enum FocusLivePhase: String {
         case .cancelled: "xmark.circle"
         }
     }
-    var terminal: Bool { self == .completed || self == .stopped || self == .cancelled }
 }
 
 extension FocusAttributes.ContentState {
@@ -55,17 +54,16 @@ struct LiveStatusSymbol: View {
     var stale = false
     var body: some View {
         let phase = state.phase(stale: stale)
-        Image(systemName: phase.symbol).foregroundStyle(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
-            .accessibilityLabel(phase.title)
-    }
-}
-struct LiveStatusLabel: View {
-    var darkSurface = true
-    let state: FocusAttributes.ContentState
-    var stale = false
-    var body: some View {
-        Label { Text(state.phase(stale: stale).title) } icon: { LiveStatusSymbol(darkSurface: darkSurface, state: state, stale: stale) }
-            .foregroundStyle(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
+        Group {
+            if let symbol = phase.symbol {
+                Image(systemName: symbol)
+            } else {
+                ExpressTrainIcon()
+            }
+        }
+        .foregroundStyle(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(phase.title)
     }
 }
 struct LiveIslandStatusText: View {
@@ -90,48 +88,65 @@ struct LiveCountdown: View {
                 if minutePrecision {
                     FocusMinuteCountdown(start: state.timerStart, end: state.timerEnd)
                 } else { Text(timerInterval: state.timerRange, countsDown: true, showsHours: !compact) }
-            case .paused: Text(minutePrecision ? "\(Int(ceil(max(0, state.remainingSeconds) / 60)))분" : compact ? FocusFormat.compactClock(state.remainingSeconds) : FocusFormat.clock(state.remainingSeconds))
-            case .expired: Text(compact ? "확인" : "00:00")
+            case .paused: Text(minutePrecision ? FocusFormat.minutes(state.remainingSeconds) : compact ? FocusFormat.compactClock(state.remainingSeconds) : FocusFormat.clock(state.remainingSeconds))
+            case .expired: Text(compact ? "확인" : minutePrecision ? "0분" : "00:00")
             case .cancelled: Text(compact ? "취소" : "—")
             case .completed, .stopped:
                 if compact { Text(phase == .completed ? "완료" : "저장") }
+                else if minutePrecision { Text(FocusFormat.duration(state.focusedSeconds ?? 0)) }
                 else { Text(FocusFormat.clock(state.focusedSeconds ?? 0)) }
             }
         }.monospacedDigit()
     }
 }
-struct LiveSessionProgress: View {
-    var darkSurface = true
+struct LiveIslandCountdown: View {
     let state: FocusAttributes.ContentState
     var stale = false
+    var compact = false
+
     var body: some View {
-        let phase = state.phase(stale: stale)
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(phase.terminal ? "이번 집중 기록" : "이번 집중")
-                Spacer()
-                if phase == .paused { Text("\(Int(state.savedSessionProgress * 100))%") }
-                else if phase == .expired { Text("앱에서 기록 확인") }
-                else if phase == .cancelled { Text("기록하지 않음") }
-            }.font(.caption2).foregroundStyle(darkSurface ? Color.white.opacity(0.7) : Color.secondary)
-            if phase == .running {
-                ProgressView(timerInterval: state.timerRange, countsDown: false)
-                    .labelsHidden().tint(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
-            } else {
-                ProgressView(value: phase == .expired ? 1 : phase == .cancelled ? 0 : state.savedSessionProgress).tint(darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent)
-            }
-        }.accessibilityElement(children: .combine)
+        LiveCountdown(state: state, stale: stale, compact: true, minutePrecision: true)
+            .font(.system(size: compact ? 11 : 24, weight: .semibold, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .multilineTextAlignment(.trailing)
+            .frame(width: compact ? 44 : 84, alignment: .trailing)
     }
 }
+
+struct LiveActivityProgress: View {
+    let state: FocusAttributes.ContentState
+    var stale = false
+    var darkSurface = true
+
+    var body: some View {
+        let phase = state.phase(stale: stale)
+        LiveTrainProgress(timerRange: phase == .running ? state.timerRange : nil,
+                          progress: phase == .expired ? 1 : state.savedSessionProgress,
+                          darkSurface: darkSurface)
+    }
+}
+
 struct LiveExpandedDetails: View {
     let state: FocusAttributes.ContentState
     var stale = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(state.station).font(.system(size: 16, weight: .semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            if state.goal != state.station { Text(state.goal).font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).lineLimit(1) }
-            JourneyTrainTrack(progress: state.phase(stale: stale) == .expired ? 1 : state.savedSessionProgress, darkSurface: true)
-        }.foregroundStyle(.white).padding(.top, 4)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(state.station).font(.system(size: 16, weight: .semibold)).lineLimit(2)
+                    if state.goal != state.station {
+                        Text(state.goal).font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                LiveIslandCountdown(state: state, stale: stale)
+            }
+            LiveActivityProgress(state: state, stale: stale)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
     }
 }
 struct LiveJourneyView: View {
@@ -154,13 +169,12 @@ struct LiveJourneyView: View {
                         Text(state.station).font(.system(size: large ? 16 : 11)).foregroundStyle(secondary).lineLimit(1)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                LiveCountdown(state: state, stale: stale, compact: true, minutePrecision: large)
+                LiveCountdown(state: state, stale: stale, compact: !large, minutePrecision: large)
                     .font(.system(size: large ? 64 : 32, weight: .light, design: .rounded))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.35)
                     .frame(width: large ? 190 : 100, alignment: .trailing)
             }
-            JourneyTrainTrack(progress: state.phase(stale: stale) == .expired ? 1 : state.savedSessionProgress,
-                              darkSurface: dark, large: large)
+            LiveActivityProgress(state: state, stale: stale, darkSurface: dark)
         }.foregroundStyle(dark ? Color.white : Color.primary).padding(large ? 28 : 18)
     }
 }

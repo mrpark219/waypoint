@@ -50,16 +50,12 @@ struct SystemSurfaceReview: View {
             HStack(spacing: 16) {
                 HStack(spacing: 48) {
                     LiveStatusSymbol(state: state)
-                    LiveCountdown(state: state, compact: true).font(.caption2.weight(.semibold)).frame(width: 52)
+                    LiveIslandCountdown(state: state, compact: true)
                 }.foregroundStyle(.white).padding(.horizontal, 16).frame(height: 42).background(.black, in: Capsule())
                 LiveStatusSymbol(state: state).frame(width: 42, height: 42).background(.black, in: Circle())
             }
             VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    LiveStatusLabel(state: state).font(.caption)
-                    Spacer()
-                    LiveCountdown(state: state, compact: true).font(.title3.weight(.medium))
-                }
+                LiveIslandStatusText(state: state).font(.caption.weight(.semibold))
                 LiveExpandedDetails(state: state)
             }.foregroundStyle(.white).padding(20).background(.black, in: RoundedRectangle(cornerRadius: 34))
             Text("축소 · 최소 · 확장").font(.caption).foregroundStyle(.secondary)

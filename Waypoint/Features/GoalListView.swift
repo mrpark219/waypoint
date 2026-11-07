@@ -167,7 +167,16 @@ struct GoalListView: View {
                 }
                 ForEach(savedSessions) { session in
                     HStack(alignment: .top, spacing: 16) {
-                        Image(systemName: session.station == nil && session.goalTitle.isEmpty ? "timer" : "tram.fill").foregroundStyle(.secondary).padding(.top, 3)
+                        Group {
+                            if session.station == nil && session.goalTitle.isEmpty {
+                                Image(systemName: "timer")
+                            } else {
+                                ExpressTrainIcon(width: 17)
+                            }
+                        }
+                        .frame(width: 19, height: 18)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 3)
                         VStack(alignment: .leading, spacing: 6) {
                             KoreanText(session.displayGoal, style: .headline)
                             if !session.displayStation.isEmpty { Text(session.displayStation).font(.caption).foregroundStyle(.secondary) }

@@ -247,6 +247,7 @@ struct WaypointTests {
         let data = try JSONEncoder().encode(state)
         #expect(try JSONDecoder().decode(FocusAttributes.ContentState.self, from: data) == state)
         let snapshot = try coordinator.snapshot(at: base.addingTimeInterval(30))
+        #expect(snapshot.sessionID == active.id && snapshot.station == state.station)
         #expect(snapshot.focusedSeconds == 30)
         #expect(snapshot.progress == 0.1)
     }
@@ -709,7 +710,7 @@ struct WaypointTests {
     @Test func existingWidgetSnapshotAndConfiguredSimulatorSharingRemainReadable() throws {
         let old = "{\"goal\":\"기존 목표\",\"station\":\"단계\",\"segment\":\"\",\"progress\":0.5,\"focusedSeconds\":60,\"todaySeconds\":60,\"generatedAt\":0}"
         let decoded = try JSONDecoder().decode(WidgetSnapshot.self, from: Data(old.utf8))
-        #expect(decoded.goal == "기존 목표" && decoded.sessionStatus == nil)
+        #expect(decoded.goal == "기존 목표" && decoded.sessionStatus == nil && decoded.sessionID == nil)
         #expect(decoded.trainProgress(at: base) == 0.5)
         #if targetEnvironment(simulator)
         let shared = try #require(SnapshotStore.sharedURL)

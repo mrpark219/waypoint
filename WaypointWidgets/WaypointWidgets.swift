@@ -3,7 +3,7 @@ import WidgetKit
 import ActivityKit
 
 @main struct WaypointWidgetBundle: WidgetBundle {
-    var body: some Widget { JourneyWidget(); TodayWidget(); LockFocusWidget(); FocusLiveActivity() }
+    var body: some Widget { CurrentFocusWidget(); JourneyWidget(); TodayWidget(); LockFocusWidget(); FocusLiveActivity() }
 }
 
 struct SnapshotEntry: TimelineEntry {
@@ -47,6 +47,36 @@ struct TodayWidget: Widget {
             .supportedFamilies([.systemSmall])
     }
 }
+
+struct CurrentFocusWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "WaypointCurrentFocus", provider: JourneyProvider()) { entry in
+            CurrentFocusWidgetView(entry: entry)
+                .containerBackground(WaypointStyle.widgetBackground, for: .widget)
+        }.configurationDisplayName("현재 집중")
+            .description("진행 중인 목표와 남은 시간 · 홈 화면 및 StandBy")
+            .supportedFamilies([.systemSmall])
+    }
+}
+
+private struct CurrentFocusWidgetView: View {
+    let entry: SnapshotEntry
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+
+    var body: some View {
+        JourneyFocusWidgetContent(snapshot: entry.snapshot, available: entry.shared && !entry.failed,
+                                  date: entry.date, darkSurface: !showsBackground, currentSessionOnly: true)
+            .widgetURL(destination)
+    }
+
+    private var destination: URL? {
+        if entry.snapshot.isFocusing(at: entry.date), let id = entry.snapshot.sessionID {
+            return URL(string: "waypoint://focus/\(id.uuidString)")
+        }
+        return URL(string: "waypoint://start")
+    }
+}
+
 struct SnapshotWidgetView: View {
     let entry: SnapshotEntry
     let today: Bool
@@ -96,19 +126,13 @@ struct FocusLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     LiveIslandStatusText(state: context.state, stale: context.isStale).font(.caption.weight(.semibold))
                 }
-                DynamicIslandExpandedRegion(.trailing) {
-                    LiveCountdown(state: context.state, stale: context.isStale, compact: true)
-                        .font(.title3.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                }
                 DynamicIslandExpandedRegion(.bottom) {
                     LiveExpandedDetails(state: context.state, stale: context.isStale)
                 }
             } compactLeading: {
                 LiveStatusSymbol(state: context.state, stale: context.isStale)
             } compactTrailing: {
-                LiveCountdown(state: context.state, stale: context.isStale, compact: true)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.7).frame(width: 52, alignment: .trailing)
+                LiveIslandCountdown(state: context.state, stale: context.isStale, compact: true)
             } minimal: {
                 LiveStatusSymbol(state: context.state, stale: context.isStale)
             }

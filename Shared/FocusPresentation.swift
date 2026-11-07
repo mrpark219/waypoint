@@ -33,6 +33,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var sessionStatus: String? = nil
     var sessionProgress: Double? = nil
     var sessionRemaining: Double? = nil
+    var sessionID: UUID? = nil
     static var empty: Self { .init(goal: "기록 없음", station: "자유 집중", segment: "", progress: 0, focusedSeconds: 0, todaySeconds: 0, generatedAt: .now) }
 }
 
@@ -91,6 +92,8 @@ enum SnapshotStore {
 }
 
 enum FocusFormat {
+    static func minutes(_ seconds: Double) -> String { "\(Int(ceil(max(0, seconds) / 60)))분" }
+
     static func compactClock(_ seconds: Double) -> String {
         let value = max(0, Int(ceil(seconds)))
         return String(format: "%02d:%02d", value / 60, value % 60)

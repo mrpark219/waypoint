@@ -32,7 +32,9 @@ struct WidgetLayoutReview: View {
                     tile(width: 158) { TodayFocusWidgetContent(seconds: snapshot.todaySeconds) }
                 }
                 tile(width: 330) { JourneyFocusWidgetContent(snapshot: snapshot, available: true) }
-                tile(width: 158, dark: true) { StandbyFocusWidgetContent(snapshot: snapshot, date: .now, available: true) }
+                tile(width: 158, dark: true) {
+                    JourneyFocusWidgetContent(snapshot: snapshot, available: true, darkSurface: true, currentSessionOnly: true)
+                }
             }.padding(20)
         }.background(Color(.systemGroupedBackground))
             .accessibilityIdentifier("widgetLayoutReview")

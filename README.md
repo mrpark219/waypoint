@@ -183,4 +183,6 @@ GPT-6.1 Terra의 리뷰를 반영해 홈 대시보드, 집중 승차권과 한 �
 
 ## 시스템 표시와 위젯 연결 (2026-10-30)
 
-Dynamic Island는 작은/확장 상태 모두 초 단위이며, StandBy만 분 단위 시간·목표·가로 기차를 표시합니다. 시뮬레이터의 공유 그룹은 앱·확장에 자동 적용되고 실제 홈 위젯 데이터 연결을 검증했습니다. 실기기는 지원되는 팀의 App Group 등록 및 양쪽 타깃 서명이 별도로 필요합니다. 선택 설정은 `Configuration/AppGroups.xcconfig`입니다. 자세한 검증 범위는 [자유 집중 리뷰](Docs/FreeFocusReview.md)에 있습니다.
+시뮬레이터의 공유 그룹은 앱·확장에 자동 적용됩니다. 실기기는 지원되는 팀의 App Group 등록 및 양쪽 타깃 서명이 별도로 필요합니다. 선택 설정은 `Configuration/AppGroups.xcconfig`입니다. 자세한 검증 범위는 [자유 집중 리뷰](Docs/FreeFocusReview.md)에 있습니다.
+
+Dynamic Island는 축소·확장 모두 남은 시간을 분으로 표시합니다. 전체 화면 StandBy의 Live Activity는 KTX에서 따온 아이콘 옆에 iOS가 시간에 맞춰 채우는 진행선을 표시합니다. 시계와 나란히 보려면 StandBy의 위젯 화면에서 한쪽을 길게 누르고 **Waypoint → 현재 집중** 소형 위젯을 추가합니다. 이 위젯은 홈 화면에도 추가할 수 있으며, 진행 중인 세션을 탭하면 집중 화면이 열립니다.

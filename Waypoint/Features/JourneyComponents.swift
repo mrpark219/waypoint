@@ -11,7 +11,7 @@ struct JourneyCard<Content: View>: View {
 
 struct JourneyPrimaryButton: View {
     let title: String
-    var symbol = "tram.fill"
+    let symbol: String
     var action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     private var displayTitle: String {

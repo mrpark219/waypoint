@@ -309,6 +309,7 @@ import UserNotifications
     func snapshot(at date: Date = .now) throws -> WidgetSnapshot {
         var value = try baseSnapshot(at: date)
         if let session = active {
+            value.sessionID = session.id
             value.sessionStart = date.addingTimeInterval(-session.elapsed(at: date))
             value.sessionEnd = session.projectedEnd(at: date)
             value.sessionStatus = session.state.rawValue
@@ -332,7 +333,7 @@ import UserNotifications
             }
             var value = WidgetSnapshot.empty; value.todaySeconds = today; value.generatedAt = date; return value
         }
-        let station = goal.currentStation
+        let station = active?.station ?? goal.currentStation
         return .init(goal: goal.title, station: station?.name ?? "목적지 도착", segment: station?.state.title ?? "완료",
                      progress: goal.progress(at: date), focusedSeconds: goal.focusedSeconds(at: date), todaySeconds: today, generatedAt: date)
     }

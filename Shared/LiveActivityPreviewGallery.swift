@@ -28,17 +28,12 @@ struct LiveActivityPreviewGallery: View {
                     HStack {
                         LiveStatusSymbol(state: sample, stale: key == "expired")
                         Spacer().frame(width: 64)
-                        LiveCountdown(state: sample, stale: key == "expired", compact: true)
-                            .font(.caption2.weight(.semibold)).monospacedDigit().lineLimit(1).frame(width: 52)
+                        LiveIslandCountdown(state: sample, stale: key == "expired", compact: true)
                     }.foregroundStyle(.white).padding(12).background(.black, in: Capsule())
                     LiveStatusSymbol(state: sample, stale: key == "expired").padding(12).background(.black, in: Circle())
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        LiveIslandStatusText(state: sample, stale: key == "expired").font(.caption)
-                        Spacer()
-                        LiveCountdown(state: sample, stale: key == "expired", compact: true).font(.title3.monospacedDigit())
-                    }
+                    LiveIslandStatusText(state: sample, stale: key == "expired").font(.caption.weight(.semibold))
                     LiveExpandedDetails(state: sample, stale: key == "expired")
                 }.foregroundStyle(.white).padding(16).background(.black, in: RoundedRectangle(cornerRadius: 28))
                 Text("잠금 화면").font(.caption).foregroundStyle(.secondary)
