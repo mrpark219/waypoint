@@ -67,7 +67,10 @@ struct FocusTimerView: View {
                             KoreanText(message, style: .footnote, color: .secondaryLabel, alignment: .center)
                         }
                     }
-                    .frame(maxWidth: 520).padding(24).frame(maxWidth: .infinity)
+                    .frame(maxWidth: 520)
+                    .padding([.horizontal, .bottom], 24)
+                    .padding(.top, 16)
+                    .frame(maxWidth: .infinity)
                 } else {
                     VStack(spacing: 20) {
                         Image(systemName: coordinator.lastSession?.state == .cancelled ? "xmark.circle" : "checkmark.circle")
