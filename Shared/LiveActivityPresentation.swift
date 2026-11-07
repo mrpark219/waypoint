@@ -122,7 +122,7 @@ struct LiveActivityProgress: View {
     var body: some View {
         let phase = state.phase(stale: stale)
         LiveTrainProgress(timerRange: phase == .running ? state.timerRange : nil,
-                          progress: phase == .expired ? 1 : state.savedSessionProgress,
+                          progress: phase == .expired || phase == .completed ? 1 : state.savedSessionProgress,
                           darkSurface: darkSurface)
     }
 }
@@ -170,9 +170,10 @@ struct LiveJourneyView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 LiveCountdown(state: state, stale: stale, compact: !large, minutePrecision: large)
-                    .font(.system(size: large ? 64 : 32, weight: .light, design: .rounded))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.35)
-                    .frame(width: large ? 190 : 100, alignment: .trailing)
+                    .font(.system(size: large ? 49 : 32, weight: .light, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: large ? 166 : 100, alignment: .trailing)
             }
             LiveActivityProgress(state: state, stale: stale, darkSurface: dark)
         }.foregroundStyle(dark ? Color.white : Color.primary).padding(large ? 28 : 18)

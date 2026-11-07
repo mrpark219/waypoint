@@ -51,10 +51,13 @@ struct LiveTrainProgress: View {
     var timerRange: ClosedRange<Date>?
     var progress: Double
     var darkSurface = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isLuminanceReduced) private var luminanceReduced
 
     var body: some View {
-        HStack(spacing: 8) {
-            ExpressTrainIcon()
+        let trainWidth: CGFloat = 24
+        GeometryReader { geometry in
+            let travel = max(0, geometry.size.width - trainWidth)
             Group {
                 if let timerRange {
                     ProgressView(timerInterval: timerRange, countsDown: false)
@@ -64,10 +67,17 @@ struct LiveTrainProgress: View {
             }
             .progressViewStyle(.linear)
             .labelsHidden()
+            .accessibilityLabel("이번 집중 진행률")
+            .frame(width: travel)
+            .position(x: geometry.size.width / 2, y: 17)
+
+            ExpressTrainIcon(width: trainWidth)
+                .position(x: trainWidth / 2 + travel * min(1, max(0, progress)), y: 7)
+                .animation(reduceMotion || luminanceReduced ? nil : .easeInOut(duration: 0.45), value: progress)
         }
+        .frame(height: 21)
         .tint(accent)
         .foregroundStyle(accent)
-        .accessibilityLabel("이번 집중 진행률")
     }
 
     private var accent: Color { darkSurface ? WaypointStyle.accentOnDark : WaypointStyle.accent }

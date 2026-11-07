@@ -59,7 +59,7 @@ struct JourneyFocusWidgetContent: View {
                         if snapshot.sessionStatus == "running", let start = snapshot.sessionStart, let end = snapshot.sessionEnd {
                             FocusMinuteCountdown(start: start, end: end)
                         } else { Text(FocusFormat.minutes(snapshot.remaining(at: date))) }
-                    }.font(.system(size: min(34, proxy.size.height * 0.28), weight: .light, design: .rounded))
+                    }.font(.system(size: min(darkSurface ? 28 : 34, proxy.size.height * 0.28), weight: .light, design: .rounded))
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
                     Spacer(minLength: 0)
                     if currentSessionOnly {

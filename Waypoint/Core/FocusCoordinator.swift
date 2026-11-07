@@ -22,6 +22,7 @@ import UserNotifications
     var appIsActive = true
     var liveActivityCount = 0
     private var publishedMinute: Int?
+    private var lastActivityUpdate: Date?
     private var activityTask: Task<Void, Never>?
     private var reminderTask: Task<String?, Never>?
     private let reminderClient: any GoalReminderClient
@@ -288,7 +289,13 @@ import UserNotifications
             }
             else {
                 let minute = Int(active.elapsed(at: date) / 60)
-                if publishedMinute != minute { publishedMinute = minute; publish(at: date) }
+                if publishedMinute != minute {
+                    publishedMinute = minute
+                    publish(at: date)
+                } else if externalIntegration, appIsActive, let lastActivityUpdate,
+                          date.timeIntervalSince(lastActivityUpdate) >= 15 {
+                    synchronizeActivity(at: date)
+                }
             }
         }
     }
@@ -347,6 +354,11 @@ import UserNotifications
             do { try SnapshotStore.write(snapshot(at: date), to: url); WidgetCenter.shared.reloadAllTimelines() }
             catch { errorMessage = "위젯 데이터를 저장하지 못했습니다: \(error.localizedDescription)" }
         }
+        synchronizeActivity(at: date, ending: ending)
+    }
+
+    private func synchronizeActivity(at date: Date, ending: FocusSession? = nil) {
+        lastActivityUpdate = date
         // Serialize ActivityKit transitions so rapid pause/resume/finish cannot reorder updates.
         let previous = activityTask
         let sessionID = active?.id

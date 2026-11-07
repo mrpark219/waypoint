@@ -15,7 +15,7 @@ struct LiveActivityPreviewGallery: View {
               remainingSeconds: key == "long" ? 28800 : 750,
               timerStart: .now.addingTimeInterval(key == "long" ? 0 : -750), timerEnd: .now.addingTimeInterval(key == "long" ? 28800 : 750),
               paused: key == "paused", finished: ["completed", "stopped", "cancelled"].contains(key), progress: 0.125,
-              sessionProgress: key == "completed" ? 1 : 0.5, sessionStatus: key, focusedSeconds: 750)
+              sessionProgress: key == "completed" ? 1 : key == "long" ? 0 : 0.5, sessionStatus: key, focusedSeconds: 750)
     }
     var body: some View {
         ScrollView {
