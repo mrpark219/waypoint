@@ -1,6 +1,20 @@
 import XCTest
 
 final class WaypointUITests: XCTestCase {
+    @MainActor func testAppRemainsPortraitWhenDeviceRotates() throws {
+        let device = XCUIDevice.shared
+        device.orientation = .portrait
+        defer { device.orientation = .portrait }
+        let app = XCUIApplication(); app.launchArguments = ["-ui-testing"]; app.launch()
+        XCTAssertTrue(app.buttons["startFreeFocus"].waitForExistence(timeout: 10))
+        device.orientation = .landscapeLeft
+        let window = app.windows.firstMatch
+        let portrait = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = window.frame
+            return device.orientation == .landscapeLeft && frame.width > 0 && frame.height > frame.width
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [portrait], timeout: 5), .completed)
+    }
     @MainActor private func launchJourney(largeText: Bool = false, titleName: String = "My journey", stationTitle: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()

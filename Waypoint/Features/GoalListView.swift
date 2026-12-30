@@ -121,10 +121,12 @@ struct GoalListView: View {
         }.background(Color(.systemBackground))
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if coordinator.active == nil {
-                    JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
-                        if coordinator.startFree(duration: Double(minutes) * 60, tags: focusTags) { coordinator.isTimerPresented = true }
-                    }.accessibilityIdentifier("startFreeFocus")
-                        .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 16).background(.bar)
+                    VStack(spacing: 8) {
+                        FocusBackgroundNotice()
+                        JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
+                            if coordinator.startFree(duration: Double(minutes) * 60, tags: focusTags) { coordinator.isTimerPresented = true }
+                        }.accessibilityIdentifier("startFreeFocus")
+                    }.padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 16).background(.bar)
                 }
             }
     }

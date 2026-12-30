@@ -170,9 +170,12 @@ struct FocusTimerView: View {
                 }.background(Color(.systemBackground))
                     .navigationTitle("자유 집중").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { repeatingFree = false } } }
+                    .alert("시작하지 못했습니다", isPresented: Binding(get: { coordinator.errorMessage != nil }, set: { if !$0 { coordinator.errorMessage = nil } })) {
+                        Button("확인") { coordinator.errorMessage = nil }
+                    } message: { Text(coordinator.errorMessage ?? "") }
             }
         }
-        .alert("변경 실패", isPresented: Binding(get: { coordinator.errorMessage != nil && preparingStation == nil && !alertSettings }, set: { if !$0 { coordinator.errorMessage = nil } })) {
+        .alert("변경 실패", isPresented: Binding(get: { coordinator.errorMessage != nil && preparingStation == nil && !alertSettings && !repeatingFree }, set: { if !$0 { coordinator.errorMessage = nil } })) {
             Button("확인") { coordinator.errorMessage = nil }
         } message: { Text(coordinator.errorMessage ?? "") }
         .onAppear(perform: updateScreenAwake)

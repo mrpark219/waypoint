@@ -123,7 +123,7 @@ import UserNotifications
         guard revisiting ? reached : (station.state == .waiting || station.state == .traveling) else { return false }
         let ordered = goal.orderedStations
         guard let index = ordered.firstIndex(where: { $0.id == station.id }),
-              ordered.prefix(index).allSatisfy({ $0.state == .arrived || $0.state == .completed }) else { return false }
+              revisiting || ordered.prefix(index).allSatisfy({ $0.state == .arrived || $0.state == .completed }) else { return false }
         let session = FocusSession(station: station, duration: duration, at: date)
         session.isExtraFocus = revisiting
         session.tags = tags ?? goal.tags

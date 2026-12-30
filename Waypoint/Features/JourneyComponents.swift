@@ -1,6 +1,33 @@
 import SwiftUI
 import UIKit
 
+private struct KeyboardDismissControl: ViewModifier {
+    let identifier: String
+    @State private var keyboardVisible = false
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if keyboardVisible {
+                    HStack {
+                        Spacer()
+                        Button("입력 완료") {
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        }.accessibilityIdentifier(identifier)
+                    }.padding(.horizontal, 20).padding(.vertical, 8).background(.bar)
+                }
+            }
+    }
+}
+
+extension View {
+    func keyboardDismissControl(identifier: String) -> some View {
+        modifier(KeyboardDismissControl(identifier: identifier))
+    }
+}
+
 struct JourneyCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
@@ -25,6 +52,15 @@ struct JourneyPrimaryButton: View {
                 .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
                 .accessibilityLabel(title)
         }.buttonStyle(.borderedProminent).foregroundStyle(Color(.systemBackground)).controlSize(.large).buttonBorderShape(.roundedRectangle(radius: 18))
+    }
+}
+
+struct FocusBackgroundNotice: View {
+    var body: some View {
+        Text("앱을 닫아도 집중 시간은 계속 흘러요.")
+            .font(.footnote).foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -150,25 +186,22 @@ struct FocusPreparationView: View {
             .navigationTitle("집중").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("입력 완료") {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                    }.accessibilityIdentifier("dismissFocusKeyboard")
-                }
             }
+            .keyboardDismissControl(identifier: "dismissFocusKeyboard")
             .safeAreaInset(edge: .bottom) {
                 if let station = selectedStation {
-                    JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
-                        let started = useRemaining && !revisiting
-                            ? coordinator.boardRemaining(station: station, tags: tags)
-                            : coordinator.board(station: station, duration: Double(minutes) * 60, revisiting: revisiting, tags: tags)
-                        if started {
-                            onStarted(); dismiss()
-                        }
-                    }.accessibilityIdentifier("startFocus")
+                    VStack(spacing: 8) {
+                        FocusBackgroundNotice()
+                        JourneyPrimaryButton(title: "시작", symbol: "play.fill") {
+                            let started = useRemaining && !revisiting
+                                ? coordinator.boardRemaining(station: station, tags: tags)
+                                : coordinator.board(station: station, duration: Double(minutes) * 60, revisiting: revisiting, tags: tags)
+                            if started {
+                                onStarted(); dismiss()
+                            }
+                        }.accessibilityIdentifier("startFocus")
                         .disabled(!durationIsValid || coordinator.active != nil)
-                        .padding(.horizontal, 24).padding(.vertical, 12).background(.bar)
+                    }.padding(.horizontal, 24).padding(.vertical, 12).background(.bar)
                 }
             }
             .onAppear {

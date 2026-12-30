@@ -361,6 +361,22 @@ struct WaypointTests {
         #expect(first.state == .completed)
         #expect(try context.fetchCount(FetchDescriptor<FocusSession>()) == 3)
     }
+    @Test func repeatingReachedStationAfterEarlierGoalIsExtended() throws {
+        let store = try container(); let context = store.mainContext
+        let (_, first, second) = journey(context)
+        let coordinator = FocusCoordinator(context: context, externalIntegration: false)
+        #expect(coordinator.board(station: first, duration: 120, at: base))
+        coordinator.finish(at: base.addingTimeInterval(120))
+        #expect(coordinator.board(station: second, duration: 180, at: base.addingTimeInterval(180)))
+        coordinator.finish(at: base.addingTimeInterval(360))
+        #expect(coordinator.addStationTime(first, minutes: 5))
+        #expect(first.state == .waiting)
+        #expect(second.state == .arrived)
+        #expect(coordinator.board(station: second, duration: 60, revisiting: true, at: base.addingTimeInterval(420)))
+        #expect(coordinator.active?.station?.id == second.id)
+        #expect(coordinator.active?.isExtraFocus == true)
+        #expect(first.state == .waiting)
+    }
     @Test func extendingRunningAndPausedSessionsNeverCreditsExtraTime() throws {
         let store = try container(); let context = store.mainContext
         let (_, first, _) = journey(context)

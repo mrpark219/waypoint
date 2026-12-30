@@ -22,6 +22,7 @@ struct FreeFocusSetup: View {
             }.padding(.top, 12)
             presets
             if showsStartButton {
+                FocusBackgroundNotice()
                 JourneyPrimaryButton(title: "시작", symbol: "play.fill", action: start).accessibilityIdentifier("startFreeFocus")
             }
         }.padding(.vertical, 16)
